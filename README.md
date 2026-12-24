@@ -150,6 +150,12 @@ Set the platform's health check path to `/api/health`. The first start runs the 
 
 Check the variable names against what your MySQL service shows on its **Variables** tab; Railway may change them.
 
+**Automatic deploys.** Every push to `main` goes live by itself: GitHub Actions runs all tests first, and only if they pass does Railway build and publish the new version. If the tests fail, the version that is online stays online. To set this up for your own copy:
+
+1. In Railway's account settings, connect your GitHub account, and install the Railway GitHub app for this repository only.
+2. In the app service open **Settings -> Source**, connect the repository and choose the branch `main`.
+3. In the same place switch on **Wait for CI**. Without it Railway deploys every push at once, also when a test fails.
+
 ### Render
 
 Render's managed databases are PostgreSQL, so MySQL has to come from somewhere else:
