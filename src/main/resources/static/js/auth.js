@@ -1,7 +1,7 @@
-// Log in and sign up on one page.
+// Log in and sign up on one page, plus one-click demo logins when the server offers them.
 
-import { post, session } from '/js/api.js';
-import { $, errorText, h, homeFor, renderHeader, ROLE_NAMES, show, withBusy } from '/js/ui.js';
+import { get, post, session } from '/js/api.js';
+import { $, errorText, failure, h, homeFor, renderHeader, ROLE_NAMES, show, withBusy } from '/js/ui.js';
 
 renderHeader('');
 
@@ -10,6 +10,14 @@ const params = new URLSearchParams(location.search);
 let mode = params.get('mode') === 'register' ? 'register' : 'login';
 // links such as "List your restaurant" choose the account type in advance (the server still refuses ADMIN)
 const wantedRole = params.get('role') in ROLE_NAMES ? params.get('role') : 'CUSTOMER';
+
+let demoAccounts = [];   // filled by loadDemoAccounts(); stays empty on a site without the demo
+
+const DEMO_LABELS = {
+    CUSTOMER: ['Customer', 'Browse, order and track food'],
+    RESTAURANT_OWNER: ['Restaurant owner', 'Accept orders and edit menus'],
+    DELIVERY_PARTNER: ['Delivery partner', 'Pick up and deliver orders'],
+};
 
 /**
  * Where to go after logging in. Only addresses on THIS site are accepted ("/orders.html", not "//evil.example" or
@@ -25,6 +33,44 @@ function safeNext(role) {
 
 function field(id, label, attributes) {
     return h('div', { class: 'field' }, h('label', { for: id }, label), h('input', { id, name: id, ...attributes }));
+}
+
+/** One button per demo account: a click logs in, with nothing to type. */
+function demoLogins() {
+    if (mode !== 'login' || demoAccounts.length === 0) {
+        return null;
+    }
+    return h('section', { class: 'demo-logins', 'aria-labelledby': 'demo-title' },
+        h('h2', { id: 'demo-title' }, 'Just looking? Try a demo account'),
+        demoAccounts.map((account) => {
+            const [label, hint] = DEMO_LABELS[account.role];
+            const button = h('button', { class: 'demo-login', type: 'button' }, h('strong', {}, label), h('span', { class: 'muted small' }, hint));
+            button.addEventListener('click', () => withBusy(button, () => demoLogin(account)));
+            return button;
+        }));
+}
+
+async function demoLogin({ email, password }) {
+    try {
+        const auth = await post('/api/auth/login', { email, password }, { auth: false });
+        session.save(auth);
+        // The page someone came from is nearly always a customer page, so the other roles go to their own dashboard.
+        location.href = auth.user.role === 'CUSTOMER' ? safeNext(auth.user.role) : homeFor(auth.user.role);
+    } catch (error) {
+        failure(error);
+    }
+}
+
+async function loadDemoAccounts() {
+    try {
+        demoAccounts = await get('/api/auth/demo-accounts', { auth: false });
+    } catch {
+        return;   // the normal login works without them
+    }
+    const section = demoLogins();
+    if (section) {
+        host.append(section);   // added below the form, so nothing already typed is lost
+    }
 }
 
 function render() {
@@ -58,7 +104,7 @@ function render() {
         : h('p', { class: 'muted' }, 'Already have an account? ', h('a', { href: '#', onclick: (event) => switchTo(event, 'login') }, 'Log in'));
 
     document.title = mode === 'login' ? 'Thali - Log in' : 'Thali - Sign up';
-    show(host, message, form, switcher);
+    show(host, message, form, switcher, demoLogins());
     $('input', form).focus();
 }
 
@@ -98,3 +144,4 @@ async function submit(event, url) {
 }
 
 render();
+loadDemoAccounts();

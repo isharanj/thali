@@ -6,7 +6,7 @@
 
 Built as a portfolio project with **Java 21, Spring Boot 3, MySQL 8, Spring Security (JWT), WebSocket/STOMP, Flyway, Razorpay (test mode)** and a plain HTML/CSS/JavaScript frontend (no framework, no build step).
 
-**Live demo:** <https://thali-production.up.railway.app> (log in with the [demo accounts](#demo-data))
+**Live demo:** <https://thali-production.up.railway.app> (use the demo buttons on the login page)
 
 ## Screenshots
 
@@ -91,6 +91,8 @@ If your database was filled by an older version of the demo data, it keeps the o
 | Customer | `customer@demo.thali` | `Demo@1234` |
 | Restaurant owner | `owner@demo.thali` | `Demo@1234` |
 | Delivery partner | `partner@demo.thali` | `Demo@1234` |
+
+The login page shows a button for each of these accounts, so nobody has to type them.
 
 There is **no demo admin**, because these passwords are public and an admin can change the whole site. To get an admin, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (8+ characters) in `.env`; the account is created at the next start.
 
@@ -185,6 +187,7 @@ Every error returns the same JSON shape (`timestamp`, `status`, `error`, `messag
 | `GET /api/health` | public | Liveness check |
 | `POST /api/auth/register` | public | Create an account (role `CUSTOMER` by default; `RESTAURANT_OWNER` and `DELIVERY_PARTNER` allowed; `ADMIN` is refused). Returns a JWT. |
 | `POST /api/auth/login` | public | Email + password, returns a JWT |
+| `GET /api/auth/demo-accounts` | public | The demo logins behind the buttons on the login page; empty unless the `demo` profile is active |
 | `GET /api/users/me` | any logged-in user | The logged-in user's profile |
 | `GET /api/restaurants` | public | Search approved, active restaurants (filters and paging below) |
 | `GET /api/restaurants/{id}/menu` | public | Menu of an approved restaurant: categories with available items |
@@ -298,7 +301,7 @@ Plain HTML, CSS and JavaScript (ES modules, `fetch`), no framework and no build 
 | Dashboard: incoming orders (accept / reject / prepare), restaurants and menu | `owner.html` + `js/owner.js` | restaurant owner |
 | Deliveries: on/off duty, location, accept, picked up, delivered | `delivery.html` + `js/delivery.js` | delivery partner |
 | Approve restaurants, manage coupons and public offers | `admin.html` + `js/admin.js` | admin |
-| Log in / sign up | `auth.html` + `js/auth.js` | anyone |
+| Log in / sign up, one-click demo logins | `auth.html` + `js/auth.js` | anyone |
 | Photo credits: author and licence of every photo | `credits.html` + `js/credits.js` | anyone |
 
 Shared code: `js/api.js` (fetch wrapper, token storage), `js/ui.js` (safe element builder, header, icons, photos, dialogs, toasts),

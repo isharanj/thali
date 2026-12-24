@@ -1,9 +1,11 @@
 package com.thali.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.emptyString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -49,6 +51,13 @@ class AuthControllerIT extends AbstractIntegrationTest {
 
         User stored = userRepository.findByEmail("asha@example.com").orElseThrow();
         assertThat(stored.getPasswordHash()).isNotEqualTo("Secret123!").startsWith("$2"); // BCrypt hash
+    }
+
+    @Test
+    void demoAccountsArePublicAndEmptyWithoutTheDemoProfile() throws Exception {
+        mockMvc.perform(get("/api/auth/demo-accounts"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", empty()));
     }
 
     @Test

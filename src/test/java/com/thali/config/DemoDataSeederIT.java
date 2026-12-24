@@ -2,6 +2,8 @@ package com.thali.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thali.dto.DemoAccountResponse;
+import com.thali.dto.LoginRequest;
 import com.thali.model.ApprovalStatus;
 import com.thali.model.Coupon;
 import com.thali.model.OrderStatus;
@@ -14,6 +16,8 @@ import com.thali.repository.OrderRepository;
 import com.thali.repository.RestaurantRepository;
 import com.thali.repository.ReviewRepository;
 import com.thali.repository.UserRepository;
+import com.thali.service.AuthService;
+import com.thali.service.DemoAccountService;
 import com.thali.support.AbstractIntegrationTest;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,6 +47,8 @@ class DemoDataSeederIT extends AbstractIntegrationTest {
     @Autowired RestaurantRepository restaurants;
     @Autowired MenuItemRepository menuItems;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired AuthService authService;
+    @Autowired DemoAccountService demoAccounts;
     @Autowired JdbcTemplate jdbc;
 
     @AfterAll
@@ -65,6 +71,15 @@ class DemoDataSeederIT extends AbstractIntegrationTest {
         assertRole(DemoDataSeeder.CUSTOMER_EMAIL, Role.CUSTOMER);
         assertRole(DemoDataSeeder.OWNER_EMAIL, Role.RESTAURANT_OWNER);
         assertRole(DemoDataSeeder.PARTNER_EMAIL, Role.DELIVERY_PARTNER);
+    }
+
+    /** What a click on one of the login page's demo buttons does. */
+    @Test
+    void everyDemoButtonLogsInWithItsOwnRole() {
+        assertThat(demoAccounts.list()).hasSize(3);
+        for (DemoAccountResponse account : demoAccounts.list()) {
+            assertThat(authService.login(new LoginRequest(account.email(), account.password())).user().role()).isEqualTo(account.role());
+        }
     }
 
     /** The demo passwords are in the README, so a demo admin would let any visitor manage the site. */
