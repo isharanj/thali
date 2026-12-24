@@ -8,8 +8,6 @@ Built as a portfolio project with **Java 21, Spring Boot 3, MySQL 8, Spring Secu
 
 ## Screenshots
 
-<!-- Add images to docs/screenshots/ and replace the placeholders. -->
-
 | Restaurants and filters | Menu and cart |
 | --- | --- |
 | ![Home page](docs/screenshots/home.png) | ![Menu and cart](docs/screenshots/menu-cart.png) |
