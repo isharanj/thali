@@ -15,9 +15,11 @@ import com.thali.repository.UserRepository;
 import com.thali.security.JwtService;
 import com.thali.support.AbstractIntegrationTest;
 import java.lang.reflect.Type;
+import java.net.URI;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -43,7 +45,9 @@ import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 
 /**
@@ -256,6 +260,31 @@ class LiveOrderUpdatesIT extends AbstractIntegrationTest {
         assertThat(stranger.errors.poll(WAIT_SECONDS, TimeUnit.SECONDS)).as("the server's ERROR frame").isNotNull();
         assertThat(ownerAcceptsTheOrder().getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(stranger.updates.poll(1, TimeUnit.SECONDS)).as("the stranger learns nothing").isNull();
+    }
+
+    /**
+     * Opens a WebSocket the way it arrives on a hosting platform: the browser uses https://thali.example, the platform's proxy
+     * talks plain http to the app and passes the original address on in the X-Forwarded headers.
+     */
+    private WebSocketSession openThroughProxy(String origin) throws Exception {
+        WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+        headers.setOrigin(origin);
+        headers.add("X-Forwarded-Proto", "https");
+        headers.add("X-Forwarded-Host", "thali.example");
+        return new StandardWebSocketClient().execute(new TextWebSocketHandler(), headers, URI.create("ws://localhost:" + port + "/ws"))
+            .get(WAIT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void liveUpdatesConnectBehindAnHttpsProxy() throws Exception {
+        try (WebSocketSession session = openThroughProxy("https://thali.example")) {
+            assertThat(session.isOpen()).isTrue();
+        }
+    }
+
+    @Test
+    void anotherWebsiteCannotOpenAConnection() {
+        assertThatThrownBy(() -> openThroughProxy("https://evil.example")).isInstanceOf(ExecutionException.class);
     }
 
     @Test

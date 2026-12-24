@@ -1,5 +1,6 @@
 server:
   port: ${PORT:8080}   # hosting platforms (Render, Railway) tell the app which port to use
+  forward-headers-strategy: framework   # behind their https proxy, trust X-Forwarded-* for the real address (WebSocket origin check)
 
 spring:
   application:

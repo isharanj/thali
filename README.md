@@ -6,6 +6,8 @@
 
 Built as a portfolio project with **Java 21, Spring Boot 3, MySQL 8, Spring Security (JWT), WebSocket/STOMP, Flyway, Razorpay (test mode)** and a plain HTML/CSS/JavaScript frontend (no framework, no build step).
 
+**Live demo:** <https://thali-production.up.railway.app> (log in with the [demo accounts](#demo-data))
+
 ## Screenshots
 
 | Restaurants and filters | Menu and cart |
@@ -128,6 +130,8 @@ The app ships as a Docker image (see `Dockerfile`): a multi-stage build, a small
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | creates the first admin at startup |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional, test-mode keys |
 | `SPRING_PROFILES_ACTIVE` | `demo` only if you want the demo restaurants and the public demo accounts (no admin) on this instance |
+
+The platform's proxy receives `https` and passes plain `http` to the app. `server.forward-headers-strategy: framework` makes the app read the original address from the `X-Forwarded-*` headers; without it the live-updates WebSocket would be refused as coming from another site.
 
 Set the platform's health check path to `/api/health`. The first start runs the Flyway migrations on the empty database.
 
