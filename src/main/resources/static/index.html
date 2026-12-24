@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#ffc233">
+    <title>Thali - Order food online</title>
+    <link rel="icon" href="/images/logo.svg" type="image/svg+xml">
+    <link rel="preload" href="/css/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header id="site-header" class="site-header"></header>
+    <main>
+        <section class="hero">
+            <div class="hero-inner">
+                <div>
+                    <h1>Your whole thali, from any kitchen in town.</h1>
+                    <p>Search for a dish or a restaurant, order in a few taps and watch it travel to your door.</p>
+                    <form id="search" class="hero-search" role="search">
+                        <label class="place" id="place-label"><span class="sr-only">City</span><input name="city" type="text" maxlength="80" placeholder="Your city" autocomplete="address-level2"></label>
+                        <label class="what" id="what-label"><span class="sr-only">Dish or restaurant</span><input name="q" type="search" maxlength="100" placeholder="Try “masala dosa” or “Pizza Piazza”"></label>
+                        <button class="btn" type="submit">Find food</button>
+                    </form>
+                </div>
+                <div class="thali" aria-hidden="true">
+                    <img src="/images/food/chicken-biryani.jpg" alt="">
+                    <img src="/images/food/dal-makhani.jpg" alt="">
+                    <img src="/images/food/palak-paneer.jpg" alt="">
+                    <img src="/images/food/raita.jpg" alt="">
+                    <img src="/images/food/gulab-jamun.jpg" alt="">
+                </div>
+            </div>
+        </section>
+
+        <div class="container">
+            <section id="cravings" aria-labelledby="cravings-title">
+                <div class="section-head">
+                    <h2 id="cravings-title">What are you craving?</h2>
+                    <div class="scroll-buttons" id="craving-buttons"></div>
+                </div>
+                <div class="cravings" id="craving-list"></div>
+            </section>
+
+            <section id="offers" class="hidden" aria-labelledby="offers-title">
+                <div class="section-head"><h2 id="offers-title">Offers for you</h2></div>
+                <div class="offers" id="offer-list"></div>
+            </section>
+
+            <section aria-labelledby="results-title">
+                <div class="section-head"><h2 id="results-title" role="status">Restaurants</h2></div>
+                <div class="filterbar" id="filters" role="group" aria-label="Filter and sort"></div>
+                <div id="results" class="places"></div>
+                <nav id="pager" class="pager" aria-label="Pages"></nav>
+            </section>
+
+            <section class="join" aria-label="Work with Thali">
+                <a href="/auth.html?mode=register&amp;role=RESTAURANT_OWNER">
+                    <img src="/images/food/garlic-naan.jpg" alt="" loading="lazy">
+                    <span><strong>Run a restaurant?</strong> Add your menu and take orders from one dashboard.</span>
+                </a>
+                <a href="/auth.html?mode=register&amp;role=DELIVERY_PARTNER">
+                    <img src="/images/food/chicken-kathi-roll.jpg" alt="" loading="lazy">
+                    <span><strong>Want to deliver?</strong> Go on duty when it suits you and pick up nearby orders.</span>
+                </a>
+            </section>
+        </div>
+    </main>
+    <script type="module" src="/js/home.js"></script>
+</body>
+</html>

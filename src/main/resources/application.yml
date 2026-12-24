@@ -1,0 +1,32 @@
+server:
+  port: ${PORT:8080}   # hosting platforms (Render, Railway) tell the app which port to use
+
+spring:
+  application:
+    name: thali
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate   # Flyway owns the schema; Hibernate only checks it matches.
+    open-in-view: false
+  flyway:
+    enabled: true
+
+thali:
+  razorpay:           # TEST-mode keys from the Razorpay dashboard; see .env.example
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  pricing:
+    gst-rate: ${GST_RATE:0.05}        # 5% GST on the bill before tax
+  delivery:
+    assignment-strategy: ${DELIVERY_ASSIGNMENT_STRATEGY:NEAREST}   # NEAREST or LEAST_BUSY
+  admin:
+    email: ${ADMIN_EMAIL:}        # optional: creates the first admin account at startup
+    password: ${ADMIN_PASSWORD:}
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}

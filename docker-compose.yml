@@ -1,0 +1,48 @@
+# Local MySQL 8.4 LTS for development. Reads credentials from .env (see .env.example).
+#   docker compose up -d                       -> MySQL only (run the app from your IDE or `mvn spring-boot:run`)
+#   docker compose --profile app up --build   -> MySQL + the app in a container, with demo data, on http://localhost:8080
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: thali-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: thali
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # The whole app in a container. Only starts with `--profile app`, so plain `docker compose up -d` is unchanged.
+  app:
+    profiles: ["app"]
+    build: .
+    container_name: thali-app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # Inside the compose network the database host is the service name "mysql", not localhost.
+      DB_URL: jdbc:mysql://mysql:3306/thali
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      SPRING_PROFILES_ACTIVE: demo
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+    ports:
+      - "8080:8080"
+
+volumes:
+  mysql-data:
