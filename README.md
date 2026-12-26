@@ -304,6 +304,7 @@ Plain HTML, CSS and JavaScript (ES modules, `fetch`), no framework and no build 
 | Page | File | Who |
 |---|---|---|
 | Home: search by dish or restaurant, dish shortcuts, offers, filters (city, price range, rating, veg-only), sort, paging | `index.html` + `js/home.js` | anyone |
+| Pick your craving: five dishes, one full screen each, with animated changes, then all five as tiles and the current offers | `tour.html` + `js/tour.js` | anyone browses, customers add |
 | Restaurant menu with photos, search within the menu, cart beside it, reviews | `restaurant.html` + `js/restaurant.js` | anyone browses, customers add |
 | Cart and checkout (quantities, offers and coupons, address, payment, notes) | `cart.html` + `js/cart.js` | customer |
 | Live order tracking with a map, rating a delivered order | `order.html` + `js/order.js` | customer |
@@ -315,13 +316,14 @@ Plain HTML, CSS and JavaScript (ES modules, `fetch`), no framework and no build 
 | Photo credits: author and licence of every photo | `credits.html` + `js/credits.js` | anyone |
 
 Shared code: `js/api.js` (fetch wrapper, token storage), `js/ui.js` (safe element builder, header, icons, photos, dialogs, toasts),
-`js/bill.js`, `js/payment.js` (Razorpay Checkout), `js/stomp-lite.js` (tiny STOMP client), `js/tracking-map.js` (live map), `js/location-sharing.js` (rider's GPS), `css/style.css`.
-One library, kept as files in the project: `js/vendor/leaflet` ([Leaflet](https://leafletjs.com) 1.9.4, BSD-2 licence) draws the map.
+`js/add-to-cart.js` (adding a dish, with the "start a new cart?" question), `js/bill.js`, `js/payment.js` (Razorpay Checkout), `js/stomp-lite.js` (tiny STOMP client), `js/tracking-map.js` (live map), `js/location-sharing.js` (rider's GPS), `css/style.css`.
+Two libraries, kept as files in the project: `js/vendor/leaflet` ([Leaflet](https://leafletjs.com) 1.9.4, BSD-2 licence) draws the map, and `js/vendor/gsap` ([GSAP](https://gsap.com) 3.15.1 with ScrollTrigger, [standard "no charge" licence](https://gsap.com/standard-license)) moves things on `tour.html`. Only the page that needs a library loads it.
 
 How it works:
 
 - **Look:** all colours, spacing and dark mode are CSS variables at the top of `style.css`. Dark mode follows the device setting. Under 720px the menu becomes a tab bar at the bottom of the screen.
 - **Photos and fonts** are files in this project (`images/`, `css/fonts/`), so the pages do not depend on another site (the one exception is the map, see below). The photos have free licences that require naming the author, which is what `credits.html` is for: when you add or replace a photo, update that page too. A dish or restaurant without a photo shows a coloured tile with its initial.
+- **Pick your craving (`tour.html`):** `js/tour-worlds.js` holds the words and ingredient positions of the five dishes, the colours are in `css/tour.css` under `[data-world]`, `js/tour-stage.js` animates the change from one to the next, and `js/tour.js` connects them to the API. Each dish is found by name on a real menu, so prices, restaurants and offers are live; a dish nobody sells turns its button into a search. Only one change runs at a time: a click during a change speeds it up and the latest click wins. With "reduce motion" switched on, or if GSAP cannot load, dishes are swapped without animation.
 - **Login:** the JWT is kept in `localStorage` and sent as `Authorization: Bearer ...`. A 401 clears it and returns to the login page.
 - **Safety:** server data is only ever inserted as text (never `innerHTML`), so a restaurant named `<script>` is just shown as text. A test (`StaticAssetsTest`) fails the build if `innerHTML` and similar calls appear.
 - **Live tracking:** the order page opens a WebSocket to `/ws` and speaks STOMP. The JWT is sent in the STOMP `CONNECT` frame (browsers cannot set headers on a WebSocket handshake). It subscribes to `/topic/orders/{id}`; the server only lets the order's customer, its restaurant's owner or its delivery partner subscribe (`WebSocketAuthInterceptor`). Messages carry only `{orderId, status, previousStatus, at}`, and the page then re-fetches the order over REST, so REST stays the single source of truth. A 20-second poll and automatic reconnect cover dropped connections and changes that publish no message (payment, delivery partner). Clients cannot send messages to the server.

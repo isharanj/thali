@@ -281,6 +281,8 @@ summary { cursor: pointer; font-weight: 700; color: var(--brand); padding: .25re
 .hero-search .btn { flex: 1 0 auto; color: #fff; background: #cf3510; border-color: #cf3510; min-height: 3rem; }
 .hero-search .btn:hover { background: #a82708; }
 
+.hero-more { display: inline-block; margin-top: 1rem; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
+
 /* the thali: a steel plate with one big dish and bowls around it, all real photos */
 .thali { position: relative; width: min(100%, 29rem); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; display: none;
     background: radial-gradient(circle at 34% 28%, #fdfdfd 0, #dfe1e2 38%, #b9bdbf 68%, #e9ebec 74%, #a9adb0 100%);
@@ -297,7 +299,7 @@ summary { cursor: pointer; font-weight: 700; color: var(--brand); padding: .25re
 
 /* while searching, the hero shrinks to just the search box so results are on screen straight away */
 .searching .hero-inner { display: block; padding-block: 1.1rem; }
-.searching .hero h1, .searching .hero p, .searching .thali, .searching #cravings, .searching #offers { display: none; }
+.searching .hero h1, .searching .hero p, .searching .hero-more, .searching .thali, .searching #cravings, .searching #offers { display: none; }
 .searching .hero-search { box-shadow: none; }
 
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.5rem 0 1rem; }

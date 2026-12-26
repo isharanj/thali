@@ -1,0 +1,233 @@
+/* The tour page (tour.html). Loaded after style.css and uses its variables, header, footer and dialogs.
+   Order: worlds and patterns, header, stage, panel, craving wall, brand band, offers, motion. */
+
+@font-face { font-family: "Bricolage Condensed"; src: url("/css/fonts/bricolage-condensed.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+
+.tour { --condensed: "Bricolage Condensed", "Bricolage", Impact, sans-serif; }
+
+/* ---------- worlds: the same five variables, five times ---------- */
+
+[data-world="biryani"] { --world: #4b2378; --world-light: #64339a; --world-ink: #fff3d5; --world-accent: #ffc233; --on-accent: #2a120a; }
+[data-world="burger"] { --world: #f6b91c; --world-light: #ffce4f; --world-ink: #2a120a; --world-accent: #c8290f; --on-accent: #ffffff; }
+[data-world="margherita"] { --world: #a91f18; --world-light: #c83327; --world-ink: #fff0d9; --world-accent: #ffda87; --on-accent: #3a0d08; }
+[data-world="vada"] { --world: #a5cf3f; --world-light: #bfe05c; --world-ink: #12381c; --world-accent: #12381c; --on-accent: #f4ffd6; }
+[data-world="jamun"] { --world: #f28aa5; --world-light: #ffb0c3; --world-ink: #4a0d1f; --world-accent: #7a1233; --on-accent: #ffffff; }
+
+/* The fades are painted in the background colour instead of using `mask`, and the shadows of the ingredients are part of their
+   SVG files instead of a CSS filter: both would have to be worked out again for every frame. */
+.pattern { position: absolute; inset: 0; }
+/* sun rays */
+[data-world="biryani"] > .pattern { inset: -60%; background: radial-gradient(circle, transparent 12%, var(--world) 62%), repeating-conic-gradient(var(--world-light) 0 9deg, var(--world) 9deg 18deg); animation: turn 120s linear infinite; }
+/* printed dots that fade out */
+[data-world="burger"] > .pattern { background: linear-gradient(200deg, transparent 15%, var(--world) 75%), radial-gradient(circle, var(--world-light) 34%, transparent 37%) 0 0 / 2.4rem 2.4rem, radial-gradient(circle, var(--world-light) 34%, transparent 37%) 1.2rem 1.2rem / 2.4rem 2.4rem; }
+/* a checked tablecloth, seen from the chair */
+[data-world="margherita"] > .pattern { inset: 46% -60% -30%; background: linear-gradient(var(--world), transparent 45%), repeating-conic-gradient(var(--world-light) 0 25%, transparent 0 50%) 50% 0 / 11rem 11rem; transform: perspective(38rem) rotateX(58deg); transform-origin: 50% 0; }
+/* rings, like oil around something frying */
+[data-world="vada"] > .pattern { background: repeating-radial-gradient(circle at 50% 52%, var(--world-light) 0 2.6rem, transparent 2.6rem 6rem); }
+/* scallops, like the paper of a sweet box */
+[data-world="jamun"] > .pattern { background: radial-gradient(circle at 50% 0, transparent 2.55rem, var(--world-light) 2.6rem 2.95rem, transparent 3rem) 0 0 / 6rem 3rem, radial-gradient(circle at 50% 0, transparent 2.55rem, var(--world-light) 2.6rem 2.95rem, transparent 3rem) 3rem 1.5rem / 6rem 3rem; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+/* ---------- header: see-through, in the colours of the current world ---------- */
+
+.tour .site-header { position: absolute; left: 0; right: 0; background: none; border: 0; }
+.tour .site-header .inner { max-width: none; padding-inline: clamp(1rem, 3vw, 2.5rem); }
+.tour .site-header .brand, .tour .userbox { color: var(--world-ink); transition: color .4s; }
+.tour .site-header .brand-mark { background-color: #fff; }
+.tour .header-search { display: none; }
+.tour .userbox .btn { color: var(--on-accent); background: var(--world-accent); border-color: var(--world-accent); border-radius: 999px; padding-inline: 1.1rem; min-height: 2.5rem; }
+.tour .avatar { color: var(--on-accent); background: var(--world-accent); }
+.tour .userbox .btn:hover { filter: brightness(1.12); }
+@media (min-width: 720px) {
+    .tour .nav a { color: var(--world-ink); transition: color .4s; }
+    .tour .nav a:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+}
+
+/* ---------- pieces shared by all sections ---------- */
+
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.9rem; padding: .6rem 1.4rem; border: 0; border-radius: 999px; background: var(--world-accent); color: var(--on-accent); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; transition: transform .2s, filter .2s; }
+.pill:hover { filter: brightness(1.12); text-decoration: none; transform: translateY(-2px); }
+.pill:active { transform: scale(.96); }
+.pill:disabled { opacity: .7; cursor: progress; }
+.pill.large { min-height: 3.6rem; padding-inline: 2rem; font-size: 1.12rem; }
+.tour main :focus-visible { outline-color: currentColor; outline-offset: 3px; }
+.shout { font-family: var(--condensed); font-size: clamp(3.4rem, 14.5vw, 13.5rem); font-weight: 800; line-height: .8; letter-spacing: -.02em; text-transform: uppercase; margin: 0; }
+.flyer { position: fixed; z-index: 50; pointer-events: none; }
+
+/* ---------- stage ---------- */
+
+.stage { position: relative; height: 100vh; height: 100svh; min-height: 40rem; overflow: hidden; background: var(--world); color: var(--world-ink); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.stage [hidden] { display: none !important; }
+.stage-inner, .layer { position: absolute; inset: 0; }
+.layer { pointer-events: none; }
+.backdrop, .ring { position: absolute; inset: 0; overflow: hidden; background: var(--world); }
+.ring { background: var(--world-accent); }
+
+.word { position: absolute; left: 0; right: 0; top: 6.6rem; display: flex; justify-content: center; overflow: hidden; color: var(--world-accent);
+    font: 800 min(calc(95vw / var(--word-width, 2.48)), 66svh) / .76 var(--condensed); letter-spacing: -.02em; padding-top: .02em; }
+.word span { display: block; }
+
+/* centred with margins, because GSAP takes over `transform` and `translate` */
+.stage-dish { position: absolute; inset: 0; margin: auto; height: calc(var(--size, 60) * 1svh); width: auto; max-width: none; filter: drop-shadow(0 2.2rem 1.6rem rgb(0 0 0 / 38%)); will-change: transform; }
+
+.piece { position: absolute; left: var(--x); top: var(--y); width: calc(var(--size) * 1vmin); height: calc(var(--size) * 1vmin); margin: calc(var(--size) * -.5vmin); will-change: transform; }
+.piece img { width: 100%; height: 100%; rotate: var(--turn); animation: float var(--beat) ease-in-out var(--late) infinite alternate; }
+[data-layer="back"] .piece img { filter: blur(3px); opacity: .85; }
+@keyframes float { from { transform: translateY(-9%) rotate(-7deg); } to { transform: translateY(9%) rotate(7deg); } }
+.away *, .away .pattern { animation-play-state: paused !important; }
+
+.stage-title { position: absolute; left: clamp(1rem, 3vw, 2.5rem); right: 1rem; top: calc(var(--header) + .2rem); margin: 0; font-family: "Figtree", system-ui, sans-serif; font-size: 1.12rem; font-weight: 600; line-height: 1.3; letter-spacing: 0; transition: color .4s; }
+
+/* ---------- panel: text, price and controls over the stage ---------- */
+
+.copy, .buy, .controls { position: absolute; bottom: 1.6rem; }
+.copy { left: clamp(1rem, 3vw, 2.5rem); width: min(24rem, 50vw - 17.5rem); }
+.copy h2 { font-size: clamp(1.7rem, 2.7vw, 2.7rem); font-weight: 800; line-height: 1.02; letter-spacing: -.03em; }
+.copy p { margin-bottom: .6rem; font-size: 1.05rem; }
+.copy .from { min-height: 1.6rem; margin: 0; font-weight: 600; }
+.copy .from a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+/* the veg mark keeps its own colours, so it needs its own ground on coloured worlds */
+.tour .from .veg, .tour .from .nonveg, .pick .veg, .pick .nonveg { background: #fff; }
+.tour .veg { --ok: #13763a; }
+.tour .nonveg { --bad: #b3202a; }
+
+.buy { right: clamp(1rem, 3vw, 2.5rem); text-align: right; }
+.stage-price { min-height: 1em; margin: 0 0 .9rem; font-family: var(--condensed); font-size: clamp(3.6rem, 7vw, 6.4rem); font-weight: 800; line-height: .8; letter-spacing: -.02em; }
+
+.controls { left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: .9rem; }
+.dock { position: relative; display: flex; align-items: center; gap: .7rem; padding: 0 .2rem; }
+/* the plate rail: one shallow curve that the thumbs sit on */
+.dock::before { content: ""; position: absolute; left: 3.4rem; right: 3.4rem; top: 0; bottom: .55rem; border-bottom: 2px solid color-mix(in srgb, var(--world-ink) 45%, transparent); border-radius: 0 0 50% 50% / 0 0 1.5rem 1.5rem; }
+.arrow, .play { display: grid; place-items: center; border: 0; color: inherit; background: color-mix(in srgb, currentColor 16%, transparent); border-radius: 50%; cursor: pointer; }
+.arrow { width: 3rem; height: 3rem; }
+.arrow:hover, .play:hover { background: color-mix(in srgb, currentColor 28%, transparent); }
+.thumb { --drop: 0rem; position: relative; width: 4rem; height: 4rem; padding: .35rem; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--world) 70%, var(--world-ink)); color: inherit; font: inherit; cursor: pointer; transform: translateY(var(--drop)); transition: transform .5s cubic-bezier(.3, 1.6, .5, 1), background-color .4s; }
+.thumb:nth-of-type(3), .thumb:nth-of-type(5) { --drop: .35rem; }
+.thumb:nth-of-type(4) { --drop: .5rem; }
+.thumb:nth-of-type(2), .thumb:nth-of-type(6) { --drop: -.1rem; }
+.thumb img { width: 100%; height: 100%; object-fit: contain; }
+.thumb span { position: absolute; left: 50%; bottom: calc(100% + .1rem); translate: -50% 0; font-size: .74rem; font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity .3s; }
+.thumb:hover { transform: translateY(calc(var(--drop) - .3rem)); }
+.thumb[aria-current="true"] { background: var(--world-accent); transform: translateY(calc(var(--drop) - .9rem)) scale(1.32); z-index: 1; }
+.thumb[aria-current="true"] span, .thumb:hover span, .thumb:focus-visible span { opacity: 1; }
+
+.meter { display: flex; align-items: center; gap: .75rem; font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; min-height: 1.75rem; }
+.track { width: 9rem; height: 4px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, currentColor 25%, transparent); }
+#progress { display: block; height: 100%; background: currentColor; transform: scaleX(.2); transform-origin: 0 50%; }
+.play { position: relative; width: 1.75rem; height: 1.75rem; }
+.play::after { content: ""; position: absolute; inset: -.5rem; }                 /* a bigger target than it looks */
+.play::before { content: ""; width: .6rem; height: .7rem; background: currentColor; clip-path: polygon(12% 0, 100% 50%, 12% 100%); }
+.play[aria-pressed="true"]::before { clip-path: polygon(0 0, 34% 0, 34% 100%, 66% 100%, 66% 0, 100% 0, 100% 100%, 0 100%); }
+
+/* phones and portrait tablets: dish on top, everything else in one column under it */
+@media (max-width: 1023px) {
+    .stage { min-height: 38rem; }
+    .stage-title { font-size: 1rem; }
+    .stage-inner { bottom: 18rem; }
+    .layer[data-layer="backdrops"] { bottom: -18rem; }
+    .word { top: 6.4rem; font-size: calc(96vw / var(--word-width, 2.48)); }
+    .stage-dish { inset: auto 0 0; width: min(calc(var(--phone-size, 80) * 1vw), 56svh); height: auto; max-height: calc(100% - 9rem); object-fit: contain; }
+    .piece { left: var(--phone-x); top: var(--phone-y); --size-now: calc(var(--size) * 1.25vmin); width: var(--size-now); height: var(--size-now); margin: calc(var(--size-now) / -2); }
+    .wide-only { display: none; }
+
+    .panel { position: absolute; left: 0; right: 0; bottom: 0; height: 18rem; padding: 1.1rem 1rem .6rem; display: grid; grid-template: "copy copy" 1fr "price button" auto "controls controls" auto / 1fr auto; gap: .5rem 1rem; align-items: center; }
+    .copy, .buy, .controls { position: static; }
+    .copy { grid-area: copy; width: auto; align-self: end; }
+    .copy h2 { font-size: 1.55rem; margin-bottom: .25rem; }
+    .copy p { font-size: .95rem; line-height: 1.35; margin-bottom: .25rem; }
+    .buy { display: contents; text-align: left; }
+    .stage-price { grid-area: price; margin: 0; font-size: 3.1rem; }
+    .buy > div { grid-area: button; }
+    .buy .pill { min-height: 3.1rem; padding-inline: 1.6rem; }
+    .controls { grid-area: controls; translate: none; gap: .15rem; margin-top: 1.8rem; }
+    .dock { gap: .35rem; }
+    .dock::before { left: 3rem; right: 3rem; }
+    .arrow { width: 2.75rem; height: 2.75rem; }
+    .thumb { width: 2.75rem; height: 2.75rem; padding: .25rem; }
+    .thumb[aria-current="true"] { transform: translateY(calc(var(--drop) - .5rem)) scale(1.28); }
+    .thumb span { font-size: .6rem; }
+}
+/* phones on their side, and very narrow ones */
+@media (max-width: 1023px) and (max-height: 600px) and (orientation: landscape) { .word { font-size: 11rem; } .stage-dish { max-height: calc(100% - 5.5rem); } }
+@media (max-width: 379px) { .stage-title { font-size: .8rem; } }
+/* phones have the tab bar at the bottom, so the stage ends above it */
+@media (max-width: 719px) { .stage { height: calc(100vh - 4rem); height: calc(100svh - 4rem); } }
+
+/* ---------- craving wall ---------- */
+
+.picks-section, .deals { max-width: 100rem; margin: 0 auto; padding: clamp(4rem, 9vw, 8rem) clamp(1rem, 3vw, 2.5rem) 0; }
+.picks { display: grid; gap: clamp(3.5rem, 6vw, 5rem) 1.25rem; margin-top: clamp(4rem, 8vw, 7rem); }
+.pick { position: relative; min-height: 25rem; color: var(--world-ink); perspective: 60rem; --lean-x: 0; --lean-y: 0; }
+.pick-back { position: absolute; inset: 0; overflow: hidden; border-radius: 2rem; background: var(--world); transform: rotateY(calc(var(--lean-x) * 3deg)) rotateX(calc(var(--lean-y) * -3deg)); transition: transform .35s ease-out; }
+.pick-picture { position: absolute; right: -2%; top: -3rem; width: min(74%, 23rem); aspect-ratio: 1; display: grid; place-items: center; }
+.pick-dish { position: relative; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1.4rem 1.1rem rgb(0 0 0 / 34%)); transform: translate(calc(var(--lean-x) * 14px), calc(var(--lean-y) * 10px)); transition: transform .45s cubic-bezier(.3, 1.5, .5, 1); }
+.pick-piece { position: absolute; width: 24%; transform: scale(.4); transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }
+.pick-text { position: absolute; left: 1.5rem; right: 1.5rem; bottom: 1.4rem; }
+.pick-text h3 { font-family: var(--condensed); font-size: clamp(3.6rem, 7.6vw, 7.5rem); line-height: .78; letter-spacing: -.02em; text-transform: uppercase; margin-bottom: .8rem; color: var(--world-accent); }
+.pick-text p { margin: 0; font-weight: 600; }
+.pick-text .pick-from { min-height: 1.5rem; font-weight: 500; }
+.pick-from a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.pick-buy { display: flex; align-items: center; gap: 1.1rem; margin-top: .9rem; }
+.pick-price { font-family: var(--condensed); font-size: 2.6rem; line-height: 1; }
+.pick-price:empty { display: none; }
+
+@media (min-width: 900px) {
+    .picks { grid-template-columns: repeat(12, 1fr); }
+    .pick { min-height: 33rem; grid-column: span 5; }
+    .pick:nth-child(1), .pick:nth-child(4) { grid-column: span 7; }
+    .pick:nth-child(5) { grid-column: span 12; min-height: 27rem; }
+    .pick-picture { width: 25rem; top: -4rem; }
+    .pick:nth-child(1) .pick-picture, .pick:nth-child(4) .pick-picture { width: 34rem; top: -5rem; }
+    .pick:nth-child(5) .pick-picture { width: 31rem; right: 5%; top: -4.5rem; }
+    .pick:nth-child(5) h3 { font-size: clamp(6rem, 11.5vw, 12rem); }
+    .pick-text { left: 2.2rem; bottom: 2rem; }
+}
+/* pointing at a tile lifts the dish and lets the ingredients out */
+.pick:hover .pick-dish, .pick:focus-within .pick-dish { transform: translate(calc(var(--lean-x) * 14px), calc(var(--lean-y) * 10px - 14px)) scale(1.05) rotate(-3deg); }
+.pick:hover .pick-piece:nth-child(1), .pick:focus-within .pick-piece:nth-child(1) { transform: translate(-205%, -95%) rotate(-30deg); }
+.pick:hover .pick-piece:nth-child(2), .pick:focus-within .pick-piece:nth-child(2) { transform: translate(150%, -150%) rotate(24deg); }
+.pick:hover .pick-piece:nth-child(3), .pick:focus-within .pick-piece:nth-child(3) { transform: translate(-190%, 70%) rotate(40deg); }
+.pick:hover .pick-piece:nth-child(4), .pick:focus-within .pick-piece:nth-child(4) { transform: translate(165%, 130%) rotate(-20deg); }
+
+/* ---------- brand band ---------- */
+
+.band { position: relative; margin-top: clamp(5rem, 10vw, 9rem); padding: clamp(5rem, 9vw, 8rem) 0; overflow: hidden; background: var(--turmeric); color: var(--ink); --world-accent: #2a120a; --on-accent: #ffc233; }
+.band-title { margin: 0; }
+.band-line { display: block; width: max-content; margin: 0 auto; font-family: var(--condensed); font-size: clamp(4.3rem, 15.4vw, 19rem); font-weight: 800; line-height: .82; letter-spacing: -.02em; text-transform: uppercase; }
+.band-line:nth-child(1) { color: #cf3510; }
+.band-dish { position: absolute; height: auto; filter: drop-shadow(0 1.5rem 1.2rem rgb(60 25 0 / 40%)); }
+.band-dish:nth-of-type(1) { width: clamp(8rem, 19vw, 20rem); right: 5%; top: 4%; }
+.band-dish:nth-of-type(2) { width: clamp(9rem, 24vw, 26rem); left: -4%; bottom: 4%; }
+.band-dish:nth-of-type(3) { width: clamp(7rem, 15vw, 16rem); right: 9%; bottom: 5%; }
+.band-text { position: relative; width: min(31rem, 100% - 2rem); margin: clamp(2.5rem, 5vw, 4.5rem) auto 0; text-align: center; font-size: 1.2rem; font-weight: 500; }
+.band-text p { margin-bottom: 1.5rem; }
+/* on phones the text needs the full width, so the lower dishes move below it */
+@media (max-width: 719px) {
+    .band { padding-bottom: 15rem; }
+    .band-line:nth-child(2) { width: auto; text-align: center; }
+    .band-dish:nth-of-type(1) { display: none; }
+    .band-dish:nth-of-type(2) { width: 13rem; }
+    .band-dish:nth-of-type(3) { width: 9rem; }
+}
+
+/* ---------- offers ---------- */
+
+.deals { padding-bottom: 4rem; }
+.posters { display: grid; gap: 1.25rem; margin-top: clamp(2rem, 4vw, 3.5rem); }
+@media (min-width: 900px) { .posters { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); } }
+.poster { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; border-radius: 2rem; padding: 1.8rem 1.8rem 0; background: var(--world); color: var(--world-ink); }
+.poster h3 { font-family: var(--condensed); font-size: clamp(3.2rem, 5.4vw, 5rem); line-height: .84; letter-spacing: -.02em; text-transform: uppercase; color: var(--world-accent); margin-bottom: .9rem; }
+.poster p { margin-bottom: 1.1rem; font-weight: 700; }
+.poster p span { display: block; font-weight: 500; }
+.poster-buy { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem; }
+.poster-code { font-weight: 700; letter-spacing: .04em; border-bottom: 2px dashed currentColor; }
+.poster-dishes { position: relative; align-self: stretch; height: 14rem; margin: auto -1.8rem 0; }
+.poster-dishes img { position: absolute; width: 50%; height: auto; filter: drop-shadow(0 1rem .8rem rgb(0 0 0 / 32%)); transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); }
+.poster-dishes img:nth-child(1) { left: -9%; bottom: -14%; }
+.poster-dishes img:nth-child(2) { right: -9%; bottom: -14%; }
+.poster-dishes img:nth-child(3) { left: 24%; bottom: -24%; width: 54%; }
+.poster:hover img:nth-child(1) { transform: translate(-4%, -8%) rotate(-8deg); }
+.poster:hover img:nth-child(2) { transform: translate(4%, -8%) rotate(8deg); }
+.poster:hover img:nth-child(3) { transform: translateY(-9%); }
+
+.tour .site-footer { margin-top: 0; }

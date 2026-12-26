@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#4b2378">
+    <meta name="description" content="Thali delivers from the best kitchens in town. Start with one of five favourites: biryani, burger, pizza, vada or gulab jamun.">
+    <title>Thali - Pick your craving</title>
+    <link rel="icon" href="/images/logo.svg" type="image/svg+xml">
+    <link rel="preload" href="/css/fonts/bricolage-condensed.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/images/tour/chicken-biryani.webp" as="image" type="image/webp" fetchpriority="high">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/tour.css">
+    <script src="/js/vendor/gsap/gsap.min.js" defer></script>
+    <script src="/js/vendor/gsap/ScrollTrigger.min.js" defer></script>
+</head>
+<body class="tour" data-world="biryani">
+    <header id="site-header" class="site-header"></header>
+    <main>
+        <!-- The first dish is written out here, so it is on screen before any script has run. The other four are added by js/tour-stage.js. -->
+        <section class="stage" id="stage" aria-roledescription="carousel" aria-label="Five dishes to start with">
+            <div class="stage-inner">
+                <div class="layer" data-layer="backdrops">
+                    <div class="backdrop" data-world="biryani"><div class="pattern"></div></div>
+                    <div class="ring" id="ring" hidden></div>
+                </div>
+                <div class="layer" data-layer="back" aria-hidden="true"></div>
+                <div class="layer" data-layer="word" aria-hidden="true"><div class="word" data-world="biryani">BIRYANI</div></div>
+                <div class="layer" data-layer="mid" aria-hidden="true"></div>
+                <div class="layer" data-layer="dish">
+                    <img class="stage-dish" data-world="biryani" src="/images/tour/chicken-biryani.webp" width="949" height="946" alt="A heaped plate of chicken biryani seen from above" fetchpriority="high" draggable="false">
+                </div>
+                <div class="layer" data-layer="front" aria-hidden="true"></div>
+            </div>
+
+            <h1 class="stage-title">The best kitchens in town, brought to your door.</h1>
+
+            <div class="panel">
+                <div class="copy" id="copy" aria-live="off">
+                    <h2 id="dish-name" data-rise>Hyderabadi Chicken Biryani</h2>
+                    <p id="dish-text" data-rise>Long-grain rice and chicken, layered with saffron and served by the plateful.</p>
+                    <p class="from" id="dish-from" data-rise></p>
+                </div>
+                <div class="buy" id="buy">
+                    <p class="stage-price" id="dish-price" data-rise></p>
+                    <div data-rise><button class="pill large" id="buy-button" type="button">Add to cart</button></div>
+                </div>
+                <div class="controls">
+                    <div class="dock" role="group" aria-label="Choose a dish">
+                        <button class="arrow" id="previous" type="button" aria-label="Previous dish"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                        <button class="thumb" data-thumb type="button" aria-current="true"><img src="/images/tour/chicken-biryani-small.webp" alt="" width="64" height="64"><span>Biryani</span></button>
+                        <button class="thumb" data-thumb type="button"><img src="/images/tour/cheese-burger-small.webp" alt="" width="64" height="64"><span>Burger</span></button>
+                        <button class="thumb" data-thumb type="button"><img src="/images/tour/margherita-small.webp" alt="" width="64" height="64"><span>Pizza</span></button>
+                        <button class="thumb" data-thumb type="button"><img src="/images/tour/medu-vada-small.webp" alt="" width="64" height="64"><span>Vada</span></button>
+                        <button class="thumb" data-thumb type="button"><img src="/images/tour/gulab-jamun-small.webp" alt="" width="64" height="64"><span>Gulab jamun</span></button>
+                        <button class="arrow" id="next" type="button" aria-label="Next dish"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+                    </div>
+                    <div class="meter">
+                        <span id="position">1 / 5</span>
+                        <span class="track"><span id="progress"></span></span>
+                        <button class="play" id="play" type="button" aria-pressed="false" aria-label="Change dishes automatically" hidden></button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="picks-section" aria-labelledby="picks-title">
+            <h2 class="shout" id="picks-title">Pick your craving</h2>
+            <div class="picks" id="picks"></div>
+        </section>
+
+        <section class="band" aria-labelledby="band-title">
+            <h2 class="band-title" id="band-title" aria-label="Why eat the same thing twice?">
+                <span class="band-line" aria-hidden="true">Why eat the</span>
+                <span class="band-line" aria-hidden="true">same thing twice?</span>
+            </h2>
+            <img class="band-dish" src="/images/tour/cheese-burger.webp" alt="" width="762" height="694" loading="lazy">
+            <img class="band-dish" src="/images/tour/margherita.webp" alt="" width="1000" height="740" loading="lazy">
+            <img class="band-dish" src="/images/tour/gulab-jamun.webp" alt="" width="1000" height="998" loading="lazy">
+            <div class="band-text">
+                <p>Dosa on Monday, pizza on Tuesday, biryani whenever you like. Every restaurant on Thali shows its full menu and its prices before you order.</p>
+                <a class="pill large" href="/index.html">See every restaurant</a>
+            </div>
+        </section>
+
+        <section class="deals hidden" id="deals" aria-labelledby="deals-title">
+            <h2 class="shout" id="deals-title">More food, less bill</h2>
+            <div class="posters" id="posters"></div>
+        </section>
+    </main>
+    <script type="module" src="/js/tour.js"></script>
+</body>
+</html>

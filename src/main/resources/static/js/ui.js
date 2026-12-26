@@ -337,6 +337,7 @@ function footer() {
     return h('footer', { class: 'site-footer' }, h('div', { class: 'inner' },
         h('span', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'Thali'),
         h('nav', { 'aria-label': 'Footer' },
+            h('a', { href: '/tour.html' }, 'Pick your craving'),
             h('a', { href: '/auth.html?mode=register&role=RESTAURANT_OWNER' }, 'List your restaurant'),
             h('a', { href: '/auth.html?mode=register&role=DELIVERY_PARTNER' }, 'Deliver with Thali'),
             h('a', { href: '/credits.html' }, 'Photo credits'))));

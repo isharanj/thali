@@ -1,7 +1,8 @@
 // A restaurant's page: its dishes, a menu search, a veg switch, the cart beside it (a bar at the bottom on phones), and what customers said.
 
-import { api, del, get, post, put, session } from '/js/api.js';
-import { $, ask, dateOnly, emptyState, errorText, failure, h, icon, money, photo, price, quantityControl, ratingBadge, renderHeader, setCartCount, show, stars, vegMark } from '/js/ui.js';
+import { addToCart, goToLogin } from '/js/add-to-cart.js';
+import { api, del, get, put, session } from '/js/api.js';
+import { $, dateOnly, emptyState, errorText, failure, h, icon, money, photo, price, quantityControl, ratingBadge, renderHeader, setCartCount, show, stars, vegMark } from '/js/ui.js';
 
 renderHeader('menu');
 
@@ -23,7 +24,7 @@ const quantityInCart = (itemId) => (cart.items.find((line) => line.menuItemId ==
 /** Sets how many of a dish are in the cart. The server answers with the whole new cart, which is then redrawn. */
 async function setQuantity(itemId, name, quantity) {
     if (!user) {
-        location.href = `/auth.html?next=${encodeURIComponent(location.pathname + location.search)}`;
+        goToLogin();
         return;
     }
     try {
@@ -32,30 +33,13 @@ async function setQuantity(itemId, name, quantity) {
         } else if (quantityInCart(itemId) > 0) {
             cart = await put(`/api/cart/items/${itemId}`, { quantity });
         } else {
-            cart = await addNew(itemId, quantity);
+            cart = await addToCart(itemId, quantity) || cart;   // null: they kept the cart they had
         }
     } catch (error) {
         failure(error);
     }
     renderCart();
     refreshAddButtons();
-}
-
-/** A cart holds one restaurant's food. If it has another's, the server answers CART_RESTAURANT_CONFLICT; we ask, then retry. */
-async function addNew(menuItemId, quantity) {
-    try {
-        return await post('/api/cart/items', { menuItemId, quantity });
-    } catch (error) {
-        if (error.code !== 'CART_RESTAURANT_CONFLICT') {
-            throw error;
-        }
-        const answer = await ask({
-            title: 'Start a new cart?',
-            message: `Your cart has food from ${cart.restaurantName || 'another restaurant'}. Adding this will empty it.`,
-            yes: 'Start new cart', no: 'Keep my cart',
-        });
-        return answer ? post('/api/cart/items', { menuItemId, quantity, replaceCart: true }) : cart;
-    }
 }
 
 function renderCart() {
