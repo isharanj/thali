@@ -20,7 +20,8 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li>CONNECT must carry a valid JWT in the STOMP "Authorization" header (browsers cannot set headers on the
  *       WebSocket handshake itself, so the token travels inside the first STOMP frame).</li>
- *   <li>SUBSCRIBE is allowed only to {@code /topic/orders/{id}} of an order the user may see.</li>
+ *   <li>SUBSCRIBE is allowed only to {@code /topic/orders/{id}} of an order the user may see, and to
+ *       {@code /topic/orders/{id}/rider} (the rider's position) for the customer of that order.</li>
  *   <li>SEND is refused: the server pushes, clients only listen.</li>
  * </ul>
  * A refused frame makes the server answer with a STOMP ERROR and close the connection.
@@ -28,7 +29,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
-    private static final Pattern ORDER_TOPIC = Pattern.compile("^/topic/orders/(\\d{1,18})$");
+    private static final Pattern ORDER_TOPIC = Pattern.compile("^/topic/orders/(\\d{1,18})(/rider)?$");
     private static final String BEARER = "Bearer ";
 
     private final JwtService jwtService;
@@ -76,7 +77,10 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
         if (topic == null || !topic.matches()) {
             throw new MessageDeliveryException("Subscription not allowed");
         }
-        if (!accessService.canWatch(accessor.getUser().getName(), Long.parseLong(topic.group(1)))) {
+        String email = accessor.getUser().getName();
+        long orderId = Long.parseLong(topic.group(1));
+        boolean allowed = topic.group(2) == null ? accessService.canWatch(email, orderId) : accessService.canFollowRider(email, orderId);
+        if (!allowed) {
             throw new MessageDeliveryException("Subscription not allowed");
         }
     }

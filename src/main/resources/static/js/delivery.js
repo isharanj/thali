@@ -1,14 +1,17 @@
 // Delivery partner page: go on/off duty, share a location, and work through assigned deliveries
-// (accept -> picked up -> delivered). Assignments refresh every few seconds so new offers appear on their own.
+// (accept -> picked up -> delivered). While an order is picked up, the customer can follow the partner's location. Assignments refresh every few seconds so new offers appear on their own.
 
-import { get, post, put } from '/js/api.js';
+import { get, post, put, session } from '/js/api.js';
+import { LocationSharing } from '/js/location-sharing.js';
 import { $, badge, dateTime, emptyState, errorText, failure, h, renderHeader, requireLogin, show, toast, withBusy } from '/js/ui.js';
 
 renderHeader('delivery');
 
 const app = $('#app');
 const REFRESH_MS = 10000;
+const sharing = new LocationSharing();
 let profile = null;
+let simulated = false;   // true for the public demo rider, see checkDemoRider()
 
 const NEXT_STEP = {
     ASSIGNED: ['Accept delivery', 'accept'],
@@ -42,6 +45,9 @@ function assignmentCard(assignment) {
             assignment.pickedUpAt ? `picked up ${dateTime(assignment.pickedUpAt)}` : null,
             assignment.deliveredAt ? `delivered ${dateTime(assignment.deliveredAt)}` : null,
         ].filter(Boolean).join(' · ')),
+        simulated && assignment.status === 'PICKED_UP'
+            ? h('div', { class: 'notice' }, 'Demo: a simulated ride brings this order to the customer in about 90 seconds. Watch it on the customer\'s order page, then mark it delivered.')
+            : null,
         button);
 }
 
@@ -54,6 +60,9 @@ async function loadAssignments() {
         const all = await get('/api/delivery/assignments');
         const active = all.filter((a) => a.status === 'ASSIGNED' || a.status === 'ACCEPTED' || a.status === 'PICKED_UP');
         const done = all.filter((a) => !active.includes(a));
+        if (!simulated) {
+            sharing.update(active.filter((a) => a.status === 'PICKED_UP').map((a) => a.orderId));
+        }
         show(box,
             h('h2', {}, 'Active deliveries'),
             active.length ? active.map(assignmentCard) : emptyState(profile && profile.available
@@ -114,14 +123,28 @@ async function saveProfile(event) {
     });
 }
 
+/**
+ * Anyone can log in as the demo rider, so that account must never send a visitor's real location. The server moves it instead
+ * (DemoRiderSimulator). If we cannot find out, nothing is shared.
+ */
+async function checkDemoRider() {
+    try {
+        const accounts = await get('/api/auth/demo-accounts', { auth: false });
+        simulated = accounts.some((account) => account.email === session.user.email);
+    } catch {
+        simulated = true;
+    }
+}
+
 async function start() {
-    show(app, h('h1', {}, 'Deliveries'), h('div', { id: 'profile' }), h('div', { id: 'assignments', class: 'stack' }, emptyState('Loading…')));
+    show(app, h('h1', {}, 'Deliveries'), h('div', { id: 'profile' }), sharing.element, h('div', { id: 'assignments', class: 'stack' }, emptyState('Loading…')));
     try {
         profile = await get('/api/delivery/profile');
         show($('#profile'), profileCard());
     } catch (error) {
         show($('#profile'), h('div', { class: 'notice error' }, errorText(error)));
     }
+    await checkDemoRider();
     await loadAssignments();
     setInterval(loadAssignments, REFRESH_MS);
 }

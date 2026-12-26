@@ -103,6 +103,7 @@ public class DeliveryService {
 
         assignment.setStatus(DeliveryStatus.DELIVERED);
         assignment.setDeliveredAt(LocalDateTime.now(clock));
+        assignment.forgetRiderPosition();
         return orderAssembler.assemble(order);
     }
 

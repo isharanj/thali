@@ -18,6 +18,7 @@ MySQL 8, schema owned by Flyway (`src/main/resources/db/migration`). Hibernate o
 | V12 | `restaurants.rating_count`, `rating_total` and the generated column `rating_average` |
 | V13 | `coupons.discount_type` widened from 12 to 20 characters: `FREE_DELIVERY` (13) did not fit, so such a coupon could not be saved |
 | V14 | `coupons.is_public`: whether the coupon is advertised as an offer; existing coupons stay private |
+| V15 | `delivery_assignments.rider_latitude`, `rider_longitude`, `rider_located_at`: the rider's latest position while an order is on its way |
 
 ## ER diagram
 
@@ -166,6 +167,9 @@ erDiagram
         varchar status
         datetime picked_up_at
         datetime delivered_at
+        decimal rider_latitude "only while on the way"
+        decimal rider_longitude
+        datetime rider_located_at
     }
     reviews {
         bigint id PK
@@ -286,6 +290,8 @@ Two details matter when several customers review the same restaurant at once:
 **Coupon usage is counted, not incremented.** The old `coupons.times_used` counter is dropped. Each use is a row in `coupon_redemptions`, and "how many times was it used" is a count that ignores orders in status `CANCELLED`, so cancelling gives the use back with no extra bookkeeping to forget. `uq_coupon_redemptions_order` allows one coupon per order. `idx_coupon_redemptions_coupon_user (coupon_id, user_id)` serves both questions with one index: the leftmost column answers the overall count, both columns answer the per-customer count. `idx_coupon_redemptions_user (user_id)` is the foreign-key index. Checkout locks the coupon row (`SELECT ... FOR UPDATE`) so two customers cannot both take the last use. The check constraints `ck_coupons_value` and `ck_coupons_limits` keep nonsense out (a PERCENTAGE above 100, a FLAT of 0, a limit of 0).
 
 **Delivery partners.** `delivery_partner_profiles` holds a partner's last position and on-duty flag, one row per partner (`uq_partner_profiles_user`); it is separate from `users` because only partners have these fields. `idx_partner_profiles_available (is_available)` finds everyone on duty. The number of unfinished deliveries per partner is one grouped query served by the existing `idx_delivery_assignments_partner_status (partner_id, status)`. Restaurants gain nullable `latitude`/`longitude` for the NEAREST strategy.
+
+**The rider's live position (V15)** is stored on the delivery, not on the partner's profile, because it belongs to one order: it is written only while the status is `PICKED_UP` and emptied at hand-over. Only the latest point is kept, so there is no travel history to protect. It is saved with a single `UPDATE ... WHERE id = ? AND status = 'PICKED_UP'`: loading the row and saving it back could overwrite a "delivered" that happens at the same moment. No new index is needed; the row is found by its primary key.
 
 ## Payments (V10)
 

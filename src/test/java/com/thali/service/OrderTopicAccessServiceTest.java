@@ -81,6 +81,28 @@ class OrderTopicAccessServiceTest {
     }
 
     @Test
+    void onlyTheCustomerMayFollowTheRider() {
+        for (Role role : Role.values()) {
+            when(userRepository.findByEmail("someone@example.com")).thenReturn(Optional.of(user(role)));
+            org.mockito.Mockito.lenient().when(orderRepository.existsByIdAndCustomerId(42L, 5L)).thenReturn(true);
+
+            assertThat(service.canFollowRider("someone@example.com", 42L)).as(role.name()).isEqualTo(role == Role.CUSTOMER);
+        }
+        verify(orderRepository, never()).existsByIdAndRestaurantOwnerId(anyLong(), anyLong());
+    }
+
+    @Test
+    void aCustomerMayNotFollowTheRiderOfSomeoneElsesOrderNorWhenDeactivated() {
+        User customer = user(Role.CUSTOMER);
+        when(userRepository.findByEmail("someone@example.com")).thenReturn(Optional.of(customer));
+        when(orderRepository.existsByIdAndCustomerId(43L, 5L)).thenReturn(false);
+        assertThat(service.canFollowRider("someone@example.com", 43L)).isFalse();
+
+        customer.setActive(false);
+        assertThat(service.canFollowRider("someone@example.com", 42L)).isFalse();
+    }
+
+    @Test
     void anUnknownUserMayNotWatchAnything() {
         when(userRepository.findByEmail("ghost@example.com")).thenReturn(Optional.empty());
 

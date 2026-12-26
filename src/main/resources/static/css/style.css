@@ -494,6 +494,16 @@ a.order-card { display: flex; }
 .timeline li:last-child { padding-bottom: 0; }
 .timeline li::before { content: ""; position: absolute; left: -.5rem; top: .35rem; width: .8rem; height: .8rem; border-radius: 50%; background: var(--ok); }
 
+/* `isolation` keeps Leaflet's high z-indexes inside the map, below the sticky header */
+.track-map { height: 22rem; border-radius: var(--radius-small); isolation: isolate; font: inherit; background: var(--sunken); }
+.track-caption { margin-bottom: 0; }
+.track-map .leaflet-tooltip { padding: .1rem .45rem; font-size: .8rem; font-weight: 600; color: #1d1a19; }
+.track-map .leaflet-control-attribution { font-size: .7rem; }
+.track-pin { display: grid; place-items: center; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 35%); color: #fff; }
+.track-pin.restaurant { background: #a82708; }
+.track-pin.home { background: #13763a; }
+.track-pin.rider { background: #1f55b5; }
+
 /* ---------- footer ---------- */
 
 .site-footer { background: var(--sunken); margin-top: 2rem; }

@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thali.model.ApprovalStatus;
+import com.thali.model.DeliveryAssignment;
+import com.thali.model.DeliveryStatus;
 import com.thali.model.Order;
 import com.thali.model.OrderStatus;
 import com.thali.model.Restaurant;
 import com.thali.model.Role;
 import com.thali.model.User;
+import com.thali.repository.DeliveryAssignmentRepository;
 import com.thali.repository.OrderRepository;
 import com.thali.repository.RestaurantRepository;
 import com.thali.repository.UserRepository;
@@ -69,6 +72,7 @@ class LiveOrderUpdatesIT extends AbstractIntegrationTest {
     @Autowired UserRepository userRepository;
     @Autowired RestaurantRepository restaurantRepository;
     @Autowired OrderRepository orderRepository;
+    @Autowired DeliveryAssignmentRepository assignmentRepository;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired JdbcTemplate jdbc;
     @Autowired SimpMessagingTemplate messaging;
@@ -147,9 +151,13 @@ class LiveOrderUpdatesIT extends AbstractIntegrationTest {
      * does not confirm subscriptions (no RECEIPT frames), so the server sends test messages until the first one arrives.
      */
     private void listenTo(Browser browser, long order) throws Exception {
+        listenTo(browser, "/topic/orders/" + order);
+    }
+
+    private void listenTo(Browser browser, String topic) throws Exception {
         StompSession session = browser.connected.get(WAIT_SECONDS, TimeUnit.SECONDS);
         CompletableFuture<Void> confirmed = new CompletableFuture<>();
-        session.subscribe("/topic/orders/" + order, new StompFrameHandler() {
+        session.subscribe(topic, new StompFrameHandler() {
             @Override
             public Type getPayloadType(StompHeaders headers) {
                 return Map.class;
@@ -167,7 +175,7 @@ class LiveOrderUpdatesIT extends AbstractIntegrationTest {
             }
         });
         for (int attempt = 0; attempt < WAIT_SECONDS * 10 && !confirmed.isDone(); attempt++) {
-            messaging.convertAndSend("/topic/orders/" + order, Map.<String, Object>of("probe", true));
+            messaging.convertAndSend(topic, Map.<String, Object>of("probe", true));
             Thread.sleep(100);
         }
         assertThat(confirmed).as("the subscription works").isDone();
@@ -218,6 +226,49 @@ class LiveOrderUpdatesIT extends AbstractIntegrationTest {
 
         assertThat(browser.updates.poll(1, TimeUnit.SECONDS)).as("no second update").isNull();
         assertThat(orderRepository.findById(orderId).orElseThrow().getStatus()).isEqualTo(OrderStatus.ACCEPTED);
+    }
+
+    // ---------------------------------------------------------------- the rider's position
+
+    /** The order is on its way with this rider. */
+    private User riderOnTheWay() {
+        return new TransactionTemplate(transactionManager).execute(status -> {
+            User rider = userRepository.save(new User("live-rider@example.com", "x", "Live Rider", Role.DELIVERY_PARTNER));
+            Order order = orderRepository.findById(orderId).orElseThrow();
+            order.setStatus(OrderStatus.OUT_FOR_DELIVERY);
+            DeliveryAssignment assignment = new DeliveryAssignment(order, rider);
+            assignment.setStatus(DeliveryStatus.PICKED_UP);
+            assignmentRepository.save(assignment);
+            return rider;
+        });
+    }
+
+    @Test
+    void theCustomerFollowsTheRiderLive() throws Exception {
+        User rider = riderOnTheWay();
+        Browser browser = open(bearer(customer));
+        listenTo(browser, "/topic/orders/" + orderId + "/rider");
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("Authorization", bearer(rider));
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        assertThat(rest.exchange("/api/delivery/orders/" + orderId + "/position", HttpMethod.PUT,
+            new HttpEntity<>("{\"latitude\":18.5204,\"longitude\":73.8567}", headers), String.class).getStatusCode().value()).isEqualTo(204);
+
+        Map<String, Object> position = browser.updates.poll(WAIT_SECONDS, TimeUnit.SECONDS);
+        assertThat(position).as("a live position").isNotNull().containsOnlyKeys("latitude", "longitude", "at");
+        assertThat(position.get("latitude")).isEqualTo(18.5204);
+        assertThat(position.get("at")).as("a date the browser can read, not a list of numbers").isInstanceOf(String.class);
+    }
+
+    @Test
+    void theRestaurantOwnerCannotFollowTheRider() throws Exception {
+        Browser ownerBrowser = open(bearer(owner));
+        StompSession session = ownerBrowser.connected.get(WAIT_SECONDS, TimeUnit.SECONDS);
+
+        session.subscribe("/topic/orders/" + orderId + "/rider", new StompSessionHandlerAdapter() { });
+
+        assertThat(ownerBrowser.errors.poll(WAIT_SECONDS, TimeUnit.SECONDS)).as("the server's ERROR frame").isNotNull();
     }
 
     // ---------------------------------------------------------------- the rules hold on a real connection

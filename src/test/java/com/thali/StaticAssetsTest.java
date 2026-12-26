@@ -16,17 +16,19 @@ import org.junit.jupiter.api.Test;
 /**
  * No browser needed: catches the most common frontend mistakes at build time. Every local script, stylesheet and
  * module import must point at a file that exists, and no page may use innerHTML (the XSS door).
+ * Libraries in js/vendor are other people's code and are not checked, only that they are there.
  */
 class StaticAssetsTest {
 
     private static final Path STATIC = Path.of("src/main/resources/static");
+    private static final Path VENDOR = STATIC.resolve("js/vendor");
     private static final Pattern HTML_REFERENCE = Pattern.compile("(?:src|href)=\"(/[^\"#?]+)");
     private static final Pattern MODULE_IMPORT = Pattern.compile("from\\s+'(/[^']+)'");
     private static final Pattern PAGE_LINK = Pattern.compile("href=\"(/[^\"#?]+\\.html)");
 
     private static List<Path> files(String extension) throws IOException {
         try (Stream<Path> walk = Files.walk(STATIC)) {
-            return walk.filter(path -> path.toString().endsWith(extension)).toList();
+            return walk.filter(path -> path.toString().endsWith(extension) && !path.startsWith(VENDOR)).toList();
         }
     }
 
@@ -97,6 +99,15 @@ class StaticAssetsTest {
             assertThat(code).as(script.getFileName().toString()).doesNotContain("innerHTML").doesNotContain("insertAdjacentHTML")
                 .doesNotContain("document.write").doesNotContain("outerHTML").doesNotContain("eval(");
         }
+    }
+
+    /** Leaflet treats a string label as HTML, so names must be handed over as elements. */
+    @Test
+    void mapLabelsAreNeverGivenAsStrings() throws IOException {
+        String code = read(STATIC.resolve("js/tracking-map.js"));
+
+        assertThat(matches(Pattern.compile("(bindTooltip|bindPopup)\\("), code)).hasSize(1);
+        assertThat(code).contains("bindTooltip(h('span'").contains("html: icon(");
     }
 
     @Test

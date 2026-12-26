@@ -560,4 +560,31 @@ class OrderControllerIT extends AbstractApiIT {
         doPost(ORDERS + "/" + orderId + "/cancel", customer, "{\"reason\":\"" + "x".repeat(256) + "\"}")
             .andExpect(status().isBadRequest());
     }
+
+    // ---- the live map ----
+
+    @Test
+    void theMapShowsTheRestaurantAndTheAddressTheOrderGoesTo() throws Exception {
+        restaurant.setLatitude(new BigDecimal("18.516700"));
+        restaurant.setLongitude(new BigDecimal("73.878600"));
+        address.setLatitude(new BigDecimal("18.528600"));
+        address.setLongitude(new BigDecimal("73.874800"));
+        Order order = createOrder(customer, restaurant, OrderStatus.OUT_FOR_DELIVERY);
+        order.setDeliveryAddress(address);
+
+        doGet(ORDERS + "/" + order.getId() + "/tracking", customer)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.restaurant.latitude").value(18.5167))
+            .andExpect(jsonPath("$.destination.longitude").value(73.8748))
+            .andExpect(jsonPath("$.rider").isEmpty());
+    }
+
+    @Test
+    void theMapIsOnlyForTheCustomerOfTheOrder() throws Exception {
+        String url = ORDERS + "/" + createOrder(customer, restaurant, OrderStatus.OUT_FOR_DELIVERY).getId() + "/tracking";
+
+        doGet(url, null).andExpect(status().isUnauthorized());
+        doGet(url, owner).andExpect(status().isForbidden());
+        doGet(url, createUser("other@example.com", Role.CUSTOMER)).andExpect(status().isNotFound());
+    }
 }

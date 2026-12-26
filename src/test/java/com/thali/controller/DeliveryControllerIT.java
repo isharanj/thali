@@ -183,6 +183,64 @@ class DeliveryControllerIT extends AbstractApiIT {
         }
     }
 
+    // ---- sharing the position on the way ----
+
+    private static final String POSITION = "{\"latitude\":18.5204,\"longitude\":73.8567}";
+
+    private Order onTheWay() throws Exception {
+        Order order = assignWithStatus(riderOne, OrderStatus.PREPARING);
+        doPost("/api/delivery/orders/" + order.getId() + "/accept", riderOne, "").andExpect(status().isOk());
+        doPost("/api/delivery/orders/" + order.getId() + "/pick-up", riderOne, "").andExpect(status().isOk());
+        return order;
+    }
+
+    @Test
+    void theCustomerSeesTheRiderOnlyBetweenPickUpAndDelivery() throws Exception {
+        Order order = onTheWay();
+        String tracking = "/api/orders/" + order.getId() + "/tracking";
+        doGet(tracking, customer).andExpect(status().isOk()).andExpect(jsonPath("$.rider").isEmpty()); // no position sent yet
+
+        doPut("/api/delivery/orders/" + order.getId() + "/position", riderOne, POSITION).andExpect(status().isNoContent());
+        doGet(tracking, customer)
+            .andExpect(jsonPath("$.rider.latitude").value(18.5204))
+            .andExpect(jsonPath("$.rider.longitude").value(73.8567))
+            .andExpect(jsonPath("$.rider.at").exists());
+
+        doPost("/api/delivery/orders/" + order.getId() + "/deliver", riderOne, "").andExpect(status().isOk());
+        doGet(tracking, customer).andExpect(jsonPath("$.rider").isEmpty());
+        org.assertj.core.api.Assertions.assertThat(deliveryAssignmentRepository.findByOrderId(order.getId()).orElseThrow().getRiderLatitude()).isNull();
+    }
+
+    @Test
+    void aPositionBeforePickUpOrAfterDeliveryIs409() throws Exception {
+        Order order = assignWithStatus(riderOne, OrderStatus.PREPARING);
+        String url = "/api/delivery/orders/" + order.getId() + "/position";
+        doPut(url, riderOne, POSITION).andExpect(status().isConflict());
+
+        Order delivered = onTheWay();
+        doPost("/api/delivery/orders/" + delivered.getId() + "/deliver", riderOne, "").andExpect(status().isOk());
+        doPut("/api/delivery/orders/" + delivered.getId() + "/position", riderOne, POSITION).andExpect(status().isConflict());
+    }
+
+    @Test
+    void onlyTheRiderOfTheOrderMaySendItsPosition() throws Exception {
+        String url = "/api/delivery/orders/" + onTheWay().getId() + "/position";
+
+        doPut(url, null, POSITION).andExpect(status().isUnauthorized());
+        doPut(url, customer, POSITION).andExpect(status().isForbidden());
+        doPut(url, restaurant.getOwner(), POSITION).andExpect(status().isForbidden());
+        doPut(url, riderTwo, POSITION).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void positionInputIsValidated() throws Exception {
+        String url = "/api/delivery/orders/" + onTheWay().getId() + "/position";
+
+        doPut(url, riderOne, "{}").andExpect(status().isBadRequest());
+        doPut(url, riderOne, "{\"latitude\":91,\"longitude\":73}").andExpect(status().isBadRequest());
+        doPut(url, riderOne, "{\"latitude\":18,\"longitude\":181}").andExpect(status().isBadRequest());
+    }
+
     // ---- marking an order delivered ----
 
     @Test

@@ -1,12 +1,14 @@
 // Order tracking. The page loads the order over REST, then listens on a WebSocket (STOMP) topic for this order.
 // The server only pushes "the status changed"; on every push we simply re-fetch the order, so the REST API stays the
-// one source of truth. A slow poll runs as well, because some changes (payment, delivery partner) do not push a message,
+// one source of truth. While the order is on its way the rider's position arrives on a second topic and moves the pin on the map
+// directly. A slow poll runs as well, because some changes (payment, delivery partner) do not push a message,
 // and because a dropped connection should not leave the page stale.
 
 import { get, post, session } from '/js/api.js';
 import { billLines } from '/js/bill.js';
 import { needsOnlinePayment, payOnline } from '/js/payment.js';
 import { StompClient } from '/js/stomp-lite.js';
+import { TrackingMap } from '/js/tracking-map.js';
 import { $, ask, badge, dateTime, errorText, failure, h, icon, money, renderHeader, requireLogin, show, stars, statusLabel, toast, withBusy } from '/js/ui.js';
 
 renderHeader('orders');
@@ -21,6 +23,7 @@ let current = null;
 let liveBadge = null;
 let client = null;
 let reconnectTimer = null;
+let tracking = null;   // the map; made once, because render() rebuilds everything else
 
 function stepper(status) {
     if (status === 'CANCELLED') {
@@ -137,6 +140,10 @@ function reviewCard(order) {
 
 function render() {
     const order = current;
+    const onTheWay = order.status === 'OUT_FOR_DELIVERY';
+    if (onTheWay && !tracking) {
+        tracking = new TrackingMap({ restaurant: order.restaurantName, rider: order.delivery?.partnerName || 'Your rider' });
+    }
     const address = order.deliveryAddress;
     const payment = order.payment;
     liveBadge = h('span', { class: 'live', id: 'live' }, 'Connecting…');
@@ -153,6 +160,7 @@ function render() {
             order.delivery ? h('div', {}, badge('delivery', order.delivery.status),
                 order.delivery.partnerName ? ` ${order.delivery.partnerName} is delivering your order` : '') : null,
             actions(order)),
+        onTheWay ? tracking.element : null,
         reviewCard(order),
         h('div', { class: 'two-col' }, h('div', { class: 'card stack' },
             h('h2', {}, 'Your order'),
@@ -184,6 +192,23 @@ function updateLiveBadge() {
     liveBadge.textContent = live ? 'Live updates on' : 'Live updates off, refreshing every 20 s';
 }
 
+/** Draws the map the first time. Later it only fills in for the live connection while that is down. */
+async function refreshMap() {
+    if (tracking.map && client?.connected) {
+        return;
+    }
+    try {
+        const points = await get(`/api/orders/${orderId}/tracking`);
+        if (!tracking.map) {
+            tracking.draw(points);
+        } else if (points.rider) {
+            tracking.moveRider(points.rider);
+        }
+    } catch {
+        // The map is an extra: the page works without it, and the next refresh tries again.
+    }
+}
+
 /** @param announce true when a status change should pop up a message (live push or poll, not the first load) */
 async function refresh(announce = false) {
     try {
@@ -191,6 +216,9 @@ async function refresh(announce = false) {
         const changed = !current || order.status !== current.status;
         current = order;
         render();
+        if (order.status === 'OUT_FOR_DELIVERY') {
+            refreshMap();
+        }
         if (changed && announce && current) {
             toast(`Order is now ${statusLabel('order', order.status).toLowerCase()}`, 'info');
         }
@@ -213,6 +241,7 @@ async function connectLive() {
     try {
         await client.connect(session.token);
         client.subscribe(`/topic/orders/${orderId}`, () => refresh(true));
+        client.subscribe(`/topic/orders/${orderId}/rider`, (body) => tracking?.moveRider(JSON.parse(body)));
     } catch {
         client.disconnect();
         client = null;

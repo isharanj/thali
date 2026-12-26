@@ -2,10 +2,13 @@ package com.thali.repository;
 
 import com.thali.model.DeliveryAssignment;
 import com.thali.model.DeliveryStatus;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -39,4 +42,27 @@ public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssi
         """)
     List<PartnerLoad> countActiveByPartner(@Param("partnerIds") Collection<Long> partnerIds,
                                            @Param("activeStatuses") Collection<DeliveryStatus> activeStatuses);
+
+    /**
+     * Saves the rider's position, but only while the order is on its way. One UPDATE that checks the status itself: loading the
+     * row and saving it back could overwrite a "delivered" that happens at the same moment.
+     *
+     * @return 1 if the position was saved, 0 if the order is not on its way
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+        update DeliveryAssignment a
+        set a.riderLatitude = :latitude, a.riderLongitude = :longitude, a.riderLocatedAt = :at
+        where a.id = :id and a.status = com.thali.model.DeliveryStatus.PICKED_UP
+        """)
+    int moveRider(@Param("id") Long id, @Param("latitude") BigDecimal latitude, @Param("longitude") BigDecimal longitude,
+                  @Param("at") LocalDateTime at);
+
+    /** The rides a partner started after the given moment, with everything needed to draw them (one query). */
+    @Query("""
+        select a from DeliveryAssignment a
+        join fetch a.order o join fetch o.restaurant left join fetch o.deliveryAddress
+        where a.partner.email = :partnerEmail and a.status = com.thali.model.DeliveryStatus.PICKED_UP and a.pickedUpAt >= :since
+        """)
+    List<DeliveryAssignment> findRidesStartedSince(@Param("partnerEmail") String partnerEmail, @Param("since") LocalDateTime since);
 }

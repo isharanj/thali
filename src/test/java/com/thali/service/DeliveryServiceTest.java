@@ -186,6 +186,21 @@ class DeliveryServiceTest {
     }
 
     @Test
+    void theRidersPositionIsForgottenAtTheDoor() {
+        partnerOwnsTheAssignment();
+        assignment.setStatus(DeliveryStatus.PICKED_UP);
+        org.springframework.test.util.ReflectionTestUtils.setField(assignment, "riderLatitude", new BigDecimal("18.5"));
+        org.springframework.test.util.ReflectionTestUtils.setField(assignment, "riderLongitude", new BigDecimal("73.8"));
+        org.springframework.test.util.ReflectionTestUtils.setField(assignment, "riderLocatedAt", NOW);
+
+        deliveryService.markDelivered(EMAIL, 42L);
+
+        assertThat(assignment.getRiderLatitude()).isNull();
+        assertThat(assignment.getRiderLongitude()).isNull();
+        assertThat(assignment.getRiderLocatedAt()).isNull();
+    }
+
+    @Test
     void cashIsNotMarkedCollectedIfTheDeliveryIsRefused() {
         partnerOwnsTheAssignment();
         assignment.setStatus(DeliveryStatus.PICKED_UP);

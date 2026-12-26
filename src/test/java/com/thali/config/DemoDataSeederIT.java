@@ -10,6 +10,7 @@ import com.thali.model.OrderStatus;
 import com.thali.model.Restaurant;
 import com.thali.model.Role;
 import com.thali.model.User;
+import com.thali.repository.AddressRepository;
 import com.thali.repository.CouponRepository;
 import com.thali.repository.MenuItemRepository;
 import com.thali.repository.OrderRepository;
@@ -40,6 +41,8 @@ class DemoDataSeederIT extends AbstractIntegrationTest {
     @Autowired DemoDataSeeder seeder;
     @Autowired DemoReviewSeeder reviewSeeder;
     @Autowired DemoOfferSeeder offerSeeder;
+    @Autowired DemoAddressSeeder addressSeeder;
+    @Autowired AddressRepository addresses;
     @Autowired CouponRepository coupons;
     @Autowired ReviewRepository reviews;
     @Autowired OrderRepository orders;
@@ -63,6 +66,7 @@ class DemoDataSeederIT extends AbstractIntegrationTest {
         jdbc.update("DELETE c FROM menu_categories c JOIN restaurants r ON r.id = c.restaurant_id JOIN users u ON u.id = r.owner_id WHERE u.email LIKE '%@demo.thali'");
         jdbc.update("DELETE r FROM restaurants r JOIN users u ON u.id = r.owner_id WHERE u.email LIKE '%@demo.thali'");
         jdbc.update("DELETE p FROM delivery_partner_profiles p JOIN users u ON u.id = p.user_id WHERE u.email LIKE '%@demo.thali'");
+        jdbc.update("DELETE a FROM addresses a JOIN users u ON u.id = a.user_id WHERE u.email LIKE '%@demo.thali'");
         jdbc.update("DELETE FROM users WHERE email LIKE '%@demo.thali'");
     }
 
@@ -135,6 +139,19 @@ class DemoDataSeederIT extends AbstractIntegrationTest {
 
         assertThat(coupons.findPublicOffers(LocalDateTime.now(), OrderStatus.CANCELLED)).extracting(Coupon::getCode)
             .containsExactly("THALI50", "SHIPFREE", "FLAT75");
+    }
+
+    /** The live map needs a house to ride to. */
+    @Test
+    void theDemoCustomerHasOneAddressWithAMapPositionAlsoAfterSeedingTwice() {
+        addressSeeder.run(null);
+
+        User customer = users.findByEmail(DemoDataSeeder.CUSTOMER_EMAIL).orElseThrow();
+        assertThat(addresses.findByUserId(customer.getId())).singleElement().satisfies(home -> {
+            assertThat(home.isDefaultAddress()).isTrue();
+            assertThat(home.getLatitude()).isNotNull();
+            assertThat(home.getLongitude()).isNotNull();
+        });
     }
 
     @Test

@@ -20,7 +20,7 @@ Built as a portfolio project with **Java 21, Spring Boot 3, MySQL 8, Spring Secu
 
 ## What it does
 
-- **Customers:** search by dish, restaurant or cuisine, filter by city, price range, rating and veg-only, browse menus with photos, fill a one-restaurant cart, see the current offers and what each would save, apply coupons, see an itemized bill with GST, pay online (Razorpay) or cash on delivery, follow the order live, and rate it once it is delivered.
+- **Customers:** search by dish, restaurant or cuisine, filter by city, price range, rating and veg-only, browse menus with photos, fill a one-restaurant cart, see the current offers and what each would save, apply coupons, see an itemized bill with GST, pay online (Razorpay) or cash on delivery, follow the order live with the rider on a map, and rate it once it is delivered.
 - **Restaurant owners:** manage restaurants and menus, accept or reject incoming orders, mark them as preparing, and offer them to delivery partners.
 - **Delivery partners:** go on duty, share a location, accept a delivery, pick it up and mark it delivered.
 - **Admins:** approve or reject restaurants, manage coupons and choose which ones are advertised as offers.
@@ -82,7 +82,7 @@ Flyway creates the tables on startup.
 
 ### Demo data
 
-Start with the `demo` profile (`SPRING_PROFILES_ACTIVE=demo`; the Docker command above already does) to fill an **empty** database with 10 approved restaurants, 80 menu items (each with a photo), sample ratings, three public offers (`THALI50`, `SHIPFREE`, `FLAT75`) and a login for a customer, a restaurant owner and a delivery partner. The data itself is in `config/DemoMenus.java`, `config/DemoReviews.java` and `config/DemoOfferSeeder.java`. The demo customer also gets one delivered order that is waiting for a rating (My orders). Starting again never duplicates anything. These are public throwaway accounts, so never use the profile in production.
+Start with the `demo` profile (`SPRING_PROFILES_ACTIVE=demo`; the Docker command above already does) to fill an **empty** database with 10 approved restaurants, 80 menu items (each with a photo), sample ratings, three public offers (`THALI50`, `SHIPFREE`, `FLAT75`) and a login for a customer (with a saved address), a restaurant owner and a delivery partner. The data itself is in `config/DemoMenus.java`, `config/DemoReviews.java` and `config/DemoOfferSeeder.java`. The demo customer also gets one delivered order that is waiting for a rating (My orders). Starting again never duplicates anything. These are public throwaway accounts, so never use the profile in production.
 
 If your database was filled by an older version of the demo data, it keeps the old restaurants without photos. To get the new ones, start with an empty database.
 
@@ -97,6 +97,8 @@ The login page shows a button for each of these accounts, so nobody has to type 
 There is **no demo admin**, because these passwords are public and an admin can change the whole site. To get an admin, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (8+ characters) in `.env`; the account is created at the next start.
 
 Try this: log in as the customer, order from "Spice Route", then log in as the owner (another browser or a private window) to accept it, and watch the customer's order page update live.
+
+To see the **live map**, continue: as the owner click "start preparing", then log in as the delivery partner, accept the delivery and click "Picked up from restaurant". The demo rider now rides from the restaurant to the customer in about 90 seconds, moved by `config/DemoRiderSimulator.java`. The simulated way has turns but does not follow the real streets. Finish with "Mark delivered".
 
 ## API documentation (Swagger UI)
 
@@ -204,6 +206,7 @@ Every error returns the same JSON shape (`timestamp`, `status`, `error`, `messag
 | `POST /api/orders` | `CUSTOMER` | Checkout: turn the cart into an order (`addressId`, `paymentMethod`, optional `notes`) |
 | `GET /api/orders?page=&size=` | `CUSTOMER` | The caller's orders, newest first |
 | `GET /api/orders/{id}` | `CUSTOMER` | One of the caller's orders with its status timeline |
+| `GET /api/orders/{id}/tracking` | `CUSTOMER` | The points on the live map: restaurant, delivery address and, only while the order is on its way, the rider |
 | `POST /api/orders/{id}/cancel` | `CUSTOMER` | Cancel (only while `PLACED` or `ACCEPTED`); optional `{"reason": "..."}`. A paid order is refunded |
 | `POST /api/orders/{id}/payment/verify` | `CUSTOMER` | After Razorpay Checkout succeeds: send `razorpayOrderId`, `razorpayPaymentId`, `razorpaySignature`; the server verifies the signature and marks the order paid |
 | `POST /api/payments/razorpay/webhook` | public, but needs a valid `X-Razorpay-Signature` | Called by Razorpay's servers; idempotent (see "Payments") |
@@ -219,6 +222,7 @@ Every error returns the same JSON shape (`timestamp`, `status`, `error`, `messag
 | `GET /api/delivery/profile`, `PUT /api/delivery/profile` | `DELIVERY_PARTNER` | Position (`latitude`, `longitude`) and on-duty switch (`available`) |
 | `POST /api/delivery/orders/{id}/accept` | `DELIVERY_PARTNER` | Step 1: accept an offered delivery |
 | `POST /api/delivery/orders/{id}/pick-up` | `DELIVERY_PARTNER` | Step 2: collect the food (order becomes `OUT_FOR_DELIVERY`); needs step 1 |
+| `PUT /api/delivery/orders/{id}/position` | `DELIVERY_PARTNER` | Between steps 2 and 3: where the partner is now (`latitude`, `longitude`); 409 at any other time |
 | `POST /api/delivery/orders/{id}/deliver` | `DELIVERY_PARTNER` | Step 3: hand it to the customer (order becomes `DELIVERED`) |
 | `GET /api/cart` | `CUSTOMER` | The caller's cart with line totals and subtotal |
 | `POST /api/cart/items` | `CUSTOMER` | Add an item (`menuItemId`, `quantity` 1-50, optional `replaceCart`) |
@@ -302,7 +306,7 @@ Plain HTML, CSS and JavaScript (ES modules, `fetch`), no framework and no build 
 | Home: search by dish or restaurant, dish shortcuts, offers, filters (city, price range, rating, veg-only), sort, paging | `index.html` + `js/home.js` | anyone |
 | Restaurant menu with photos, search within the menu, cart beside it, reviews | `restaurant.html` + `js/restaurant.js` | anyone browses, customers add |
 | Cart and checkout (quantities, offers and coupons, address, payment, notes) | `cart.html` + `js/cart.js` | customer |
-| Live order tracking, rating a delivered order | `order.html` + `js/order.js` | customer |
+| Live order tracking with a map, rating a delivered order | `order.html` + `js/order.js` | customer |
 | Order history | `orders.html` + `js/orders.js` | customer |
 | Dashboard: incoming orders (accept / reject / prepare), restaurants and menu | `owner.html` + `js/owner.js` | restaurant owner |
 | Deliveries: on/off duty, location, accept, picked up, delivered | `delivery.html` + `js/delivery.js` | delivery partner |
@@ -311,15 +315,19 @@ Plain HTML, CSS and JavaScript (ES modules, `fetch`), no framework and no build 
 | Photo credits: author and licence of every photo | `credits.html` + `js/credits.js` | anyone |
 
 Shared code: `js/api.js` (fetch wrapper, token storage), `js/ui.js` (safe element builder, header, icons, photos, dialogs, toasts),
-`js/bill.js`, `js/payment.js` (Razorpay Checkout), `js/stomp-lite.js` (tiny STOMP client), `css/style.css`.
+`js/bill.js`, `js/payment.js` (Razorpay Checkout), `js/stomp-lite.js` (tiny STOMP client), `js/tracking-map.js` (live map), `js/location-sharing.js` (rider's GPS), `css/style.css`.
+One library, kept as files in the project: `js/vendor/leaflet` ([Leaflet](https://leafletjs.com) 1.9.4, BSD-2 licence) draws the map.
 
 How it works:
 
 - **Look:** all colours, spacing and dark mode are CSS variables at the top of `style.css`. Dark mode follows the device setting. Under 720px the menu becomes a tab bar at the bottom of the screen.
-- **Photos and fonts** are files in this project (`images/`, `css/fonts/`), so the pages do not depend on another site. The photos have free licences that require naming the author, which is what `credits.html` is for: when you add or replace a photo, update that page too. A dish or restaurant without a photo shows a coloured tile with its initial.
+- **Photos and fonts** are files in this project (`images/`, `css/fonts/`), so the pages do not depend on another site (the one exception is the map, see below). The photos have free licences that require naming the author, which is what `credits.html` is for: when you add or replace a photo, update that page too. A dish or restaurant without a photo shows a coloured tile with its initial.
 - **Login:** the JWT is kept in `localStorage` and sent as `Authorization: Bearer ...`. A 401 clears it and returns to the login page.
 - **Safety:** server data is only ever inserted as text (never `innerHTML`), so a restaurant named `<script>` is just shown as text. A test (`StaticAssetsTest`) fails the build if `innerHTML` and similar calls appear.
 - **Live tracking:** the order page opens a WebSocket to `/ws` and speaks STOMP. The JWT is sent in the STOMP `CONNECT` frame (browsers cannot set headers on a WebSocket handshake). It subscribes to `/topic/orders/{id}`; the server only lets the order's customer, its restaurant's owner or its delivery partner subscribe (`WebSocketAuthInterceptor`). Messages carry only `{orderId, status, previousStatus, at}`, and the page then re-fetches the order over REST, so REST stays the single source of truth. A 20-second poll and automatic reconnect cover dropped connections and changes that publish no message (payment, delivery partner). Clients cannot send messages to the server.
+- **Live map:** while an order is `OUT_FOR_DELIVERY`, the rider's page reads the phone's GPS (the browser asks for permission) and sends the position every 5 seconds. The server saves only the latest one and pushes it to `/topic/orders/{id}/rider`; the customer's page moves the pin without loading the order again. If the connection drops, the 20-second poll asks `GET /api/orders/{id}/tracking` instead. An address or restaurant saved without a map position is left off the map.
+- **Who sees the rider:** only the customer of that order, only between pick-up and hand-over; then the position is deleted. The restaurant can follow the status but not the rider. For the demo rider this GPS sharing is switched off, because anyone can log in as them.
+- **Map pictures** come from OpenStreetMap's public servers, so the customer's browser contacts them, and the credit in the corner of the map must stay. They are free for light use; for real traffic, choose a paid tile provider and change `TILES` in `js/tracking-map.js`.
 - **Owner and delivery pages** poll every 10 seconds instead of using WebSockets.
 - **First admin:** set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (see `.env.example`) to create one. Owners and delivery partners sign up on `auth.html`; owners' restaurants stay hidden until an admin approves them.
 
@@ -331,7 +339,7 @@ Each pattern is marked with a `// Design pattern: ...` comment on its class.
 | --- | --- | --- |
 | **State** | `com.thali.pattern.state`: `OrderState`, `AbstractOrderState` and one class per status (`PlacedState`, `AcceptedState`, `PreparingState`, `OutForDeliveryState`, `DeliveredState`, `CancelledState`) | An order behaves differently in every status: what can happen next, and who may do it. Each state class owns its own rules, so there are no `if (status == ...)` chains in the services, and a rule change touches one class. |
 | **Factory** | `OrderStateFactory`, `DiscountStrategyFactory`, `PartnerAssignmentStrategyFactory` | Each turns a value (an order status, a coupon type, a configuration setting) into the matching object. Spring passes in every bean of the family, so a new class is picked up automatically; startup fails if a value has no class or two classes claim it. |
-| **Observer** | `com.thali.pattern.observer`: `OrderStatusChangedEvent` is published by `OrderStatusService`; `CustomerNotificationObserver`, `RestaurantNotificationObserver` and `DeliveryPartnerNotificationObserver` and `OrderWebSocketObserver` (pushes the change to the browser over WebSocket) listen | Changing an order's status should not know who gets told about it. New listeners (email, push, analytics) can be added without touching the ordering code. Observers run only after the transaction commits, so nobody is notified about a change that was rolled back. A second event, `DeliveryAssignedEvent`, tells a delivery partner about an offered delivery. |
+| **Observer** | `com.thali.pattern.observer`: `OrderStatusChangedEvent` is published by `OrderStatusService`; `CustomerNotificationObserver`, `RestaurantNotificationObserver` and `DeliveryPartnerNotificationObserver` and `OrderWebSocketObserver` (pushes the change to the browser over WebSocket) listen. `RiderMovedEvent` is published by `RiderTrackingService`; `RiderPositionObserver` pushes it to the customer's map | Changing an order's status should not know who gets told about it. New listeners (email, push, analytics) can be added without touching the ordering code. Observers run only after the transaction commits, so nobody is notified about a change that was rolled back. A second event, `DeliveryAssignedEvent`, tells a delivery partner about an offered delivery. |
 | **Strategy** (coupons) | `com.thali.pattern.strategy.discount`: `DiscountStrategy` with `PercentageDiscountStrategy`, `FlatDiscountStrategy`, `FreeDeliveryDiscountStrategy`; chosen by `DiscountStrategyFactory` | Each coupon type is a different way to calculate an amount off. `PriceCalculator` just asks for "the strategy of this coupon's type", so a new coupon type is one new class and one enum value. |
 | **Strategy** (delivery partner) | `com.thali.pattern.strategy.assignment`: `PartnerAssignmentStrategy` with `NearestPartnerStrategy` and `LeastBusyPartnerStrategy`; chosen by `PartnerAssignmentStrategyFactory` from the setting `DELIVERY_ASSIGNMENT_STRATEGY` | Two interchangeable rules for "who gets this delivery". Switching is a configuration change, not a code change, and a new rule (say, highest rated) is one new class. |
 | **Builder** | `com.thali.pattern.builder.OrderBuilder`, used by `CheckoutService` | An order is assembled in stages (who and where, the lines copied from the cart, then the price, which depends on those lines) and has about fifteen fields. The builder keeps the steps in one readable chain and refuses to build an order with no lines or no price. |

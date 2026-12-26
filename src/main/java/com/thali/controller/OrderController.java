@@ -5,8 +5,10 @@ import com.thali.dto.OrderResponse;
 import com.thali.dto.OrderSummaryResponse;
 import com.thali.dto.PageResponse;
 import com.thali.dto.ReasonRequest;
+import com.thali.dto.TrackingResponse;
 import com.thali.service.CheckoutService;
 import com.thali.service.OrderService;
+import com.thali.service.RiderTrackingService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -28,10 +30,12 @@ public class OrderController {
 
     private final CheckoutService checkoutService;
     private final OrderService orderService;
+    private final RiderTrackingService trackingService;
 
-    public OrderController(CheckoutService checkoutService, OrderService orderService) {
+    public OrderController(CheckoutService checkoutService, OrderService orderService, RiderTrackingService trackingService) {
         this.checkoutService = checkoutService;
         this.orderService = orderService;
+        this.trackingService = trackingService;
     }
 
     /** Checkout: turns the caller's cart into an order. */
@@ -51,6 +55,12 @@ public class OrderController {
     @GetMapping("/{orderId}")
     public OrderResponse get(Authentication auth, @PathVariable Long orderId) {
         return orderService.get(auth.getName(), orderId);
+    }
+
+    /** The points on the live map: restaurant, address and (while the order is on its way) the rider. */
+    @GetMapping("/{orderId}/tracking")
+    public TrackingResponse track(Authentication auth, @PathVariable Long orderId) {
+        return trackingService.track(auth.getName(), orderId);
     }
 
     @PostMapping("/{orderId}/cancel")

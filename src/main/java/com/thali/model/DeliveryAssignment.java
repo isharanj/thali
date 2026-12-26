@@ -9,6 +9,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -39,6 +40,16 @@ public class DeliveryAssignment extends BaseEntity {
     @Column(name = "delivered_at")
     private LocalDateTime deliveredAt;
 
+    /** The rider's latest position; only filled between pick-up and hand-over. Written by DeliveryAssignmentRepository.moveRider. */
+    @Column(name = "rider_latitude", precision = 9, scale = 6)
+    private BigDecimal riderLatitude;
+
+    @Column(name = "rider_longitude", precision = 9, scale = 6)
+    private BigDecimal riderLongitude;
+
+    @Column(name = "rider_located_at")
+    private LocalDateTime riderLocatedAt;
+
     protected DeliveryAssignment() {
     }
 
@@ -59,4 +70,14 @@ public class DeliveryAssignment extends BaseEntity {
     public void setPickedUpAt(LocalDateTime pickedUpAt) { this.pickedUpAt = pickedUpAt; }
     public LocalDateTime getDeliveredAt() { return deliveredAt; }
     public void setDeliveredAt(LocalDateTime deliveredAt) { this.deliveredAt = deliveredAt; }
+    public BigDecimal getRiderLatitude() { return riderLatitude; }
+    public BigDecimal getRiderLongitude() { return riderLongitude; }
+    public LocalDateTime getRiderLocatedAt() { return riderLocatedAt; }
+
+    /** The ride is over, so where the rider is now is nobody's business any more. */
+    public void forgetRiderPosition() {
+        this.riderLatitude = null;
+        this.riderLongitude = null;
+        this.riderLocatedAt = null;
+    }
 }

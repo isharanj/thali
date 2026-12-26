@@ -1,5 +1,6 @@
 package com.thali.service;
 
+import com.thali.model.Role;
 import com.thali.model.User;
 import com.thali.repository.DeliveryAssignmentRepository;
 import com.thali.repository.OrderRepository;
@@ -36,6 +37,15 @@ public class OrderTopicAccessService {
                 case DELIVERY_PARTNER -> deliveryAssignmentRepository.findByOrderIdAndPartnerId(orderId, user.getId()).isPresent();
                 case ADMIN -> false;
             })
+            .orElse(false);
+    }
+
+    /** The rider's live position is more private than the order's status: only the customer waiting for the food may follow it. */
+    @Transactional(readOnly = true)
+    public boolean canFollowRider(String email, long orderId) {
+        return userRepository.findByEmail(email)
+            .filter(user -> user.isActive() && user.getRole() == Role.CUSTOMER)
+            .map(user -> orderRepository.existsByIdAndCustomerId(orderId, user.getId()))
             .orElse(false);
     }
 }

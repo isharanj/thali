@@ -121,6 +121,18 @@ class WebSocketAuthInterceptorTest {
     }
 
     @Test
+    void theRidersPositionHasItsOwnStricterRule() {
+        when(accessService.canWatch("owner@example.com", 42L)).thenReturn(true);           // may follow the order...
+        when(accessService.canFollowRider("owner@example.com", 42L)).thenReturn(false);    // ...but not the rider
+        when(accessService.canFollowRider("asha@example.com", 42L)).thenReturn(true);
+        Message<byte[]> message = subscribe("/topic/orders/42/rider", principal("asha@example.com"));
+
+        assertThat(interceptor.preSend(message, channel)).isSameAs(message);
+        assertThatThrownBy(() -> interceptor.preSend(subscribe("/topic/orders/42/rider", principal("owner@example.com")), channel))
+            .isInstanceOf(MessageDeliveryException.class);
+    }
+
+    @Test
     void subscribingWithoutBeingLoggedInIsRefusedWithoutAskingTheDatabase() {
         assertThatThrownBy(() -> interceptor.preSend(subscribe("/topic/orders/42", null), channel))
             .isInstanceOf(MessageDeliveryException.class);
@@ -130,13 +142,14 @@ class WebSocketAuthInterceptorTest {
 
     @Test
     void onlyOrderTopicsCanBeSubscribedTo() {
-        for (String destination : new String[] {"/topic/orders", "/topic/orders/", "/topic/orders/abc", "/topic/orders/42/extra",
+        for (String destination : new String[] {"/topic/orders", "/topic/orders/", "/topic/orders/abc", "/topic/orders/42/extra", "/topic/orders/42/rider/x", "/topic/orders/rider",
             "/topic/orders/-1", "/topic/other/42", "/topic/#", "/queue/anything", "/topic/orders/42 ", "/topic/orders/" + "9".repeat(30)}) {
             assertThatThrownBy(() -> interceptor.preSend(subscribe(destination, principal("asha@example.com")), channel))
                 .as("destination: %s", destination)
                 .isInstanceOf(MessageDeliveryException.class);
         }
         verify(accessService, never()).canWatch(anyString(), anyLong());
+        verify(accessService, never()).canFollowRider(anyString(), anyLong());
     }
 
     @Test
