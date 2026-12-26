@@ -1,5 +1,6 @@
 package com.thali.repository;
 
+import com.thali.dto.RestaurantLocation;
 import com.thali.model.ApprovalStatus;
 import com.thali.model.Restaurant;
 import java.util.List;
@@ -23,6 +24,14 @@ public interface RestaurantRepository extends JpaRepository<Restaurant, Long>, J
     Optional<Restaurant> findByIdAndOwnerId(Long id, Long ownerId);
 
     List<Restaurant> findByApprovalStatusOrderByCreatedAtAsc(ApprovalStatus approvalStatus);
+
+    /** Every restaurant customers can see that has a map position; only the three columns that are needed. */
+    @Query("""
+        select new com.thali.dto.RestaurantLocation(r.city, r.latitude, r.longitude) from Restaurant r
+        where r.approvalStatus = com.thali.model.ApprovalStatus.APPROVED and r.active = true
+          and r.latitude is not null and r.longitude is not null
+        """)
+    List<RestaurantLocation> findPublicLocations();
 
     /**
      * Adds one review to the restaurant's totals. The database does the "+ 1" itself, so two reviews at the same moment both count

@@ -281,7 +281,9 @@ summary { cursor: pointer; font-weight: 700; color: var(--brand); padding: .25re
 .hero-search .btn { flex: 1 0 auto; color: #fff; background: #cf3510; border-color: #cf3510; min-height: 3rem; }
 .hero-search .btn:hover { background: #a82708; }
 
-.hero-more { display: inline-block; margin-top: 1rem; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
+.hero .place-note { min-height: 1.5rem; margin: .75rem 0 0; font-size: 1rem; font-weight: 500; }
+.text-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
+.hero-more { display: inline-block; margin-top: .5rem; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
 
 /* the thali: a steel plate with one big dish and bowls around it, all real photos */
 .thali { position: relative; width: min(100%, 29rem); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; display: none;

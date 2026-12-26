@@ -1,6 +1,7 @@
 package com.thali.controller;
 
 import com.thali.dto.MenuResponse;
+import com.thali.dto.NearestCityResponse;
 import com.thali.dto.PageResponse;
 import com.thali.dto.RestaurantResponse;
 import com.thali.dto.RestaurantSearchCriteria;
@@ -50,6 +51,14 @@ public class RestaurantController {
             @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
         RestaurantSearchCriteria criteria = new RestaurantSearchCriteria(name, cuisine, city, vegOnly, minPrice, maxPrice, searchText, minRating);
         return restaurantService.search(criteria, sortBy, descending, page, size);
+    }
+
+    /** The delivery city closest to a position, so the home page can fill in "Your city". The position is not stored. */
+    @GetMapping("/nearest-city")
+    public NearestCityResponse nearestCity(
+            @RequestParam @DecimalMin("-90") @DecimalMax("90") BigDecimal latitude,
+            @RequestParam @DecimalMin("-180") @DecimalMax("180") BigDecimal longitude) {
+        return restaurantService.nearestCity(latitude, longitude);
     }
 
     @GetMapping("/{restaurantId}")

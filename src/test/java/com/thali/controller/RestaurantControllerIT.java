@@ -16,6 +16,7 @@ import com.thali.model.User;
 import com.thali.support.AbstractApiIT;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -89,6 +90,46 @@ class RestaurantControllerIT extends AbstractApiIT {
         doGet(URL + "?q=thali", null).andExpect(jsonPath("$.content", empty()));
         doGet(URL + "?q=margherita", null).andExpect(jsonPath("$.content", empty()));
         doGet(URL + "?q=%25", null).andExpect(jsonPath("$.content", empty()));
+    }
+
+    // ---- nearest city ----
+
+    private void locate(Restaurant restaurant, String latitude, String longitude) {
+        restaurant.setLatitude(new BigDecimal(latitude));
+        restaurant.setLongitude(new BigDecimal(longitude));
+        restaurantRepository.saveAndFlush(restaurant);
+    }
+
+    @Test
+    void anyoneCanAskForTheNearestCity() throws Exception {
+        locate(beta, "18.520400", "73.856700");
+
+        doGet(URL + "/nearest-city?latitude=18.53&longitude=73.87", null)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.city").value("Pune"))
+            .andExpect(jsonPath("$.nearby").value(true));
+        doGet(URL + "/nearest-city?latitude=28.61&longitude=77.21", null)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.nearby").value(false));
+    }
+
+    @Test
+    void nearestCityIgnoresRestaurantsCustomersCannotSee() throws Exception {
+        locate(beta, "18.520400", "73.856700");
+        locate(restaurant("Hidden Pending", "Delhi", null, ApprovalStatus.PENDING), "28.613900", "77.209000");
+        Restaurant switchedOff = restaurant("Hidden Off", "Agra", null, ApprovalStatus.APPROVED);
+        switchedOff.setActive(false);
+        locate(switchedOff, "27.176700", "78.008100");
+
+        doGet(URL + "/nearest-city?latitude=28.61&longitude=77.21", null).andExpect(jsonPath("$.city").value("Pune"));
+    }
+
+    @Test
+    void nearestCityNeedsAValidPosition() throws Exception {
+        doGet(URL + "/nearest-city", null).andExpect(status().isBadRequest());
+        doGet(URL + "/nearest-city?latitude=91&longitude=10", null).andExpect(status().isBadRequest());
+        doGet(URL + "/nearest-city?latitude=here&longitude=10", null).andExpect(status().isBadRequest());
+        doGet(URL + "/nearest-city?latitude=18.53&longitude=73.87", null).andExpect(status().isNotFound()); // nobody has a position
     }
 
     // ---- browsing ----

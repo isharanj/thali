@@ -3,6 +3,7 @@
 // it to the address bar, so a search can be bookmarked, shared and survives the Back button.
 
 import { get, session } from '/js/api.js';
+import { findNearestCity, myCity } from '/js/my-city.js';
 import { $, chosenCoupon, errorText, h, icon, offerTitle, photo, price, ratingBadge, renderHeader, show, toast } from '/js/ui.js';
 
 renderHeader('home');
@@ -37,6 +38,9 @@ const TOP_RATED = '4';   // the "Rated 4.0+" chip
 
 const search = { q: '', city: '', sort: 'name', price: '', veg: false, top: false, page: 0 };
 
+/** The city to look in: the one that was searched for, else the customer's own (found or typed earlier, see my-city.js). */
+const cityInUse = () => search.city || myCity.get() || '';
+
 function readUrl() {
     const params = new URLSearchParams(location.search);
     search.q = params.get('q') || '';
@@ -64,8 +68,8 @@ function apiUrl() {
     if (search.q) {
         params.set('q', search.q);
     }
-    if (search.city) {
-        params.set('city', search.city);
+    if (cityInUse()) {
+        params.set('city', cityInUse());
     }
     if (search.veg) {
         params.set('vegOnly', 'true');
@@ -192,8 +196,61 @@ function goToPage(page) {
 
 function heading(count) {
     const places = count === 1 ? '1 restaurant' : `${count} restaurants`;
-    const where = search.city ? ` in ${search.city}` : '';
+    const where = cityInUse() ? ` in ${cityInUse()}` : '';
     return search.q ? `${places}${where} for “${search.q}”` : `${places} to order from${where}`;
+}
+
+// ---------------------------------------------------------------- the customer's city
+
+let place = 'idle';      // 'idle', 'asking' (waiting for the browser) or 'far' (no restaurant near the customer)
+let closestCity = '';
+
+/** The line under the search box: what we know about the customer's city and what they can do about it. */
+function renderPlaceNote() {
+    const link = (label, onclick) => h('button', { class: 'text-button', type: 'button', onclick }, label);
+    const city = myCity.get();
+    show($('#place-note'),
+        place === 'asking' ? 'Allow location access and we will fill in your city.'
+            : city ? [`Showing restaurants in ${city}. `, link('Show every city', () => { myCity.set(''); update({ city: '' }); })]
+                : place === 'far' ? `We do not deliver near you yet. Our closest city is ${closestCity}.`
+                    : link('Use my location to find my city', () => detectCity({ asked: true })));
+}
+
+/**
+ * Fills in the city from the customer's position. The page does this once by itself; `asked` means they pressed the button.
+ * Only then a refusal gets a message: somebody who just said no to the browser does not need to hear it again.
+ */
+async function detectCity({ asked = false } = {}) {
+    const cityField = form.elements.city;
+    const before = cityField.value;
+    place = 'asking';
+    renderPlaceNote();
+    try {
+        const nearest = await findNearestCity();
+        const typedMeanwhile = cityField.value !== before || myCity.get();
+        if (typedMeanwhile && !asked) {
+            place = 'idle';
+            renderPlaceNote();
+            return;
+        }
+        place = nearest.nearby ? 'idle' : 'far';
+        closestCity = nearest.city;
+        myCity.set(nearest.nearby ? nearest.city : '');
+        Object.assign(search, { city: '', page: 0 });
+        history.replaceState(null, '', pageUrl());
+        load();
+    } catch (error) {
+        place = 'idle';
+        if (myCity.get() === null) {
+            myCity.set('');   // do not ask again on every page they open
+        }
+        renderPlaceNote();
+        if (asked) {
+            toast(error.code === 1   // GeolocationPositionError.PERMISSION_DENIED
+                ? 'Location is switched off for this site. Allow it in your browser, or type your city.'
+                : 'We could not find your city. Please type it.', 'info');
+        }
+    }
 }
 
 let latest = 0;
@@ -201,7 +258,8 @@ let latest = 0;
 async function load() {
     const request = ++latest;   // a slow answer to an old search must not overwrite a newer one
     form.elements.q.value = search.q;
-    form.elements.city.value = search.city;
+    form.elements.city.value = cityInUse();
+    renderPlaceNote();
     document.body.classList.toggle('searching', Boolean(search.q || search.city));
     renderFilters();
     show(results, Array.from({ length: 4 }, () => h('div', { class: 'skeleton', 'aria-hidden': 'true' })));
@@ -215,7 +273,7 @@ async function load() {
         if (data.content.length === 0) {
             show(results, h('div', { class: 'stack' },
                 h('p', { class: 'muted' }, 'Nothing matches that search yet. Try a different dish, or see everything.'),
-                h('button', { class: 'btn', type: 'button', onclick: () => update({ q: '', city: '', veg: false, top: false, price: '', sort: 'name' }) }, 'See all restaurants')));
+                h('button', { class: 'btn', type: 'button', onclick: () => { myCity.set(''); update({ q: '', city: '', veg: false, top: false, price: '', sort: 'name' }); } }, 'See all restaurants')));
         }
         renderPager(data);
     } catch (error) {
@@ -230,7 +288,9 @@ async function load() {
 
 form.addEventListener('submit', (event) => {
     event.preventDefault();
-    update({ q: form.elements.q.value.trim(), city: form.elements.city.value.trim() });
+    const city = form.elements.city.value.trim();
+    myCity.set(city);   // an emptied field counts too: they want every city
+    update({ q: form.elements.q.value.trim(), city });
 });
 
 window.addEventListener('popstate', () => {   // Back and Forward buttons
@@ -244,3 +304,6 @@ readUrl();
 renderCravings();
 loadOffers();
 load();
+if (myCity.get() === null && !search.city && (!session.user || session.user.role === 'CUSTOMER')) {
+    detectCity();
+}

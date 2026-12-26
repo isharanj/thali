@@ -1,6 +1,8 @@
 package com.thali.service;
 
+import com.thali.dto.NearestCityResponse;
 import com.thali.dto.PageResponse;
+import com.thali.dto.RestaurantLocation;
 import com.thali.dto.RestaurantRequest;
 import com.thali.dto.RestaurantResponse;
 import com.thali.dto.RestaurantSearchCriteria;
@@ -12,9 +14,12 @@ import com.thali.mapper.RestaurantMapper;
 import com.thali.model.ApprovalStatus;
 import com.thali.model.Restaurant;
 import com.thali.model.User;
+import com.thali.pattern.strategy.assignment.GeoDistance;
+import com.thali.pattern.strategy.assignment.GeoPoint;
 import com.thali.repository.RestaurantRepository;
 import com.thali.repository.RestaurantSpecifications;
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -24,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RestaurantService {
+
+    /** Further away than this, a customer is not in the restaurant's city or its surroundings. */
+    static final double NEARBY_KM = 50;
 
     private final RestaurantRepository restaurantRepository;
     private final UserService userService;
@@ -88,6 +96,28 @@ public class RestaurantService {
         Sort sort = Sort.by(descending ? Sort.Direction.DESC : Sort.Direction.ASC, sortBy.properties()).and(Sort.by("id"));
         Page<Restaurant> result = restaurantRepository.findAll(RestaurantSpecifications.matching(criteria), PageRequest.of(page, size, sort));
         return PageResponse.from(result.map(RestaurantMapper::toResponse));
+    }
+
+    /**
+     * The city of the restaurant closest to a customer. Our own restaurants are the map here, so the customer's position does
+     * not have to be sent to an outside address service, and the answer is always a city the search can find something in.
+     */
+    @Transactional(readOnly = true)
+    public NearestCityResponse nearestCity(BigDecimal latitude, BigDecimal longitude) {
+        GeoPoint customer = new GeoPoint(latitude.doubleValue(), longitude.doubleValue());
+        return restaurantRepository.findPublicLocations().stream()
+            .map(location -> distanceTo(customer, location))
+            .min(Comparator.comparingDouble(CityDistance::km))
+            .map(nearest -> new NearestCityResponse(nearest.city(), Math.round(nearest.km()), nearest.km() <= NEARBY_KM))
+            .orElseThrow(() -> new ResourceNotFoundException("No restaurant has a map position yet"));
+    }
+
+    private record CityDistance(String city, double km) {
+    }
+
+    private static CityDistance distanceTo(GeoPoint customer, RestaurantLocation location) {
+        GeoPoint restaurant = new GeoPoint(location.latitude().doubleValue(), location.longitude().doubleValue());
+        return new CityDistance(location.city(), GeoDistance.haversineKm(customer, restaurant));
     }
 
     /** The details of one restaurant customers may see (pending, rejected and switched-off ones are "not found"). */

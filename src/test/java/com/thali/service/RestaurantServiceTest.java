@@ -9,7 +9,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thali.dto.NearestCityResponse;
 import com.thali.dto.PageResponse;
+import com.thali.dto.RestaurantLocation;
 import com.thali.dto.RestaurantRequest;
 import com.thali.dto.RestaurantResponse;
 import com.thali.dto.RestaurantSearchCriteria;
@@ -183,6 +185,42 @@ class RestaurantServiceTest {
         when(restaurantRepository.findById(1L)).thenReturn(Optional.of(restaurant(1, ApprovalStatus.PENDING)));
 
         assertThat(restaurantService.reject(1L).approvalStatus()).isEqualTo(ApprovalStatus.REJECTED);
+    }
+
+    // ---- nearest city ----
+
+    private static final RestaurantLocation PUNE = new RestaurantLocation("Pune", new BigDecimal("18.5204"), new BigDecimal("73.8567"));
+    private static final RestaurantLocation MUMBAI = new RestaurantLocation("Mumbai", new BigDecimal("19.0760"), new BigDecimal("72.8777"));
+
+    @Test
+    void nearestCityIsTheCityOfTheClosestRestaurant() {
+        when(restaurantRepository.findPublicLocations()).thenReturn(List.of(PUNE, MUMBAI));
+
+        // Thane, just outside Mumbai
+        NearestCityResponse nearest = restaurantService.nearestCity(new BigDecimal("19.22"), new BigDecimal("72.98"));
+
+        assertThat(nearest.city()).isEqualTo("Mumbai");
+        assertThat(nearest.distanceKm()).isBetween(15L, 25L);
+        assertThat(nearest.nearby()).isTrue();
+    }
+
+    @Test
+    void nearestCityFarAwayIsReportedAsNotNearby() {
+        when(restaurantRepository.findPublicLocations()).thenReturn(List.of(PUNE, MUMBAI));
+
+        // Delhi
+        NearestCityResponse nearest = restaurantService.nearestCity(new BigDecimal("28.61"), new BigDecimal("77.21"));
+
+        assertThat(nearest.nearby()).isFalse();
+        assertThat(nearest.distanceKm()).isGreaterThan(1000);
+    }
+
+    @Test
+    void nearestCityIsNotFoundWhenNoRestaurantHasAPosition() {
+        when(restaurantRepository.findPublicLocations()).thenReturn(List.of());
+
+        assertThatThrownBy(() -> restaurantService.nearestCity(BigDecimal.ONE, BigDecimal.ONE))
+            .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
