@@ -204,6 +204,7 @@ function heading(count) {
 
 let place = 'idle';      // 'idle', 'asking' (waiting for the browser) or 'far' (no restaurant near the customer)
 let closestCity = '';
+let searches = 0;         // counts pressed searches, so a slow location answer can tell that it comes too late
 
 /** The line under the search box: what we know about the customer's city and what they can do about it. */
 function renderPlaceNote() {
@@ -223,12 +224,12 @@ function renderPlaceNote() {
 async function detectCity({ asked = false } = {}) {
     const cityField = form.elements.city;
     const before = cityField.value;
+    const searchesBefore = searches;
     place = 'asking';
     renderPlaceNote();
     try {
         const nearest = await findNearestCity();
-        const typedMeanwhile = cityField.value !== before || myCity.get();
-        if (typedMeanwhile && !asked) {
+        if (cityField.value !== before || searches !== searchesBefore) {   // they typed or searched meanwhile: that counts more
             place = 'idle';
             renderPlaceNote();
             return;
@@ -288,6 +289,7 @@ async function load() {
 
 form.addEventListener('submit', (event) => {
     event.preventDefault();
+    searches += 1;
     const city = form.elements.city.value.trim();
     myCity.set(city);   // an emptied field counts too: they want every city
     update({ q: form.elements.q.value.trim(), city });
