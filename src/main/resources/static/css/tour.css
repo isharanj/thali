@@ -1,5 +1,5 @@
-/* The tour page (tour.html). Loaded after style.css and uses its variables, header, footer and dialogs.
-   Order: worlds and patterns, header, stage, panel, craving wall, brand band, offers, motion. */
+/* The landing page (tour.html, which also answers at "/"). Loaded after style.css and uses its variables, header pieces and dialogs.
+   Order: worlds and patterns, header, stage, panel, craving wall, brand band, offers, footer. */
 
 @font-face { font-family: "Bricolage Condensed"; src: url("/css/fonts/bricolage-condensed.woff2") format("woff2"); font-weight: 800; font-display: swap; }
 
@@ -28,20 +28,68 @@
 [data-world="jamun"] > .pattern { background: radial-gradient(circle at 50% 0, transparent 2.55rem, var(--world-light) 2.6rem 2.95rem, transparent 3rem) 0 0 / 6rem 3rem, radial-gradient(circle at 50% 0, transparent 2.55rem, var(--world-light) 2.6rem 2.95rem, transparent 3rem) 3rem 1.5rem / 6rem 3rem; }
 @keyframes turn { to { transform: rotate(1turn); } }
 
-/* ---------- header: see-through, in the colours of the current world ---------- */
+/* ---------- header: see-through over the first dish (in its colours), a solid bar after that ---------- */
 
-.tour .site-header { position: absolute; left: 0; right: 0; background: none; border: 0; }
-.tour .site-header .inner { max-width: none; padding-inline: clamp(1rem, 3vw, 2.5rem); }
-.tour .site-header .brand, .tour .userbox { color: var(--world-ink); transition: color .4s; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+.tour .site-header { --bar-ink: var(--world-ink); --bar-accent: var(--world-accent); --on-bar-accent: var(--on-accent);
+    position: absolute; left: 0; right: 0; background: none; border: 0; color: var(--bar-ink); transition: background-color .3s, box-shadow .3s; }
+/* it slides in with `top`: a transform would drag the phone's tab bar, which is part of the header, along with it */
+.tour .site-header.is-solid { --bar-ink: var(--text); --bar-accent: var(--brand); --on-bar-accent: var(--on-brand);
+    position: fixed; background: var(--surface); box-shadow: 0 1px 0 var(--border), var(--lift); animation: drop-in .35s ease-out; }
+@keyframes drop-in { from { top: -5rem; } to { top: 0; } }
+.tour .site-header .inner { max-width: none; flex-wrap: nowrap; padding-inline: clamp(1rem, 3vw, 2.5rem); }
+.tour .site-header .brand, .tour .userbox { color: var(--bar-ink); transition: color .4s; }
 .tour .site-header .brand-mark { background-color: #fff; }
-.tour .header-search { display: none; }
-.tour .userbox .btn { color: var(--on-accent); background: var(--world-accent); border-color: var(--world-accent); border-radius: 999px; padding-inline: 1.1rem; min-height: 2.5rem; }
-.tour .avatar { color: var(--on-accent); background: var(--world-accent); }
+
+.city { min-width: 0; font-weight: 600; }
+.city a, .city button, .search-toggle { display: flex; align-items: center; gap: .4rem; max-width: 100%; min-height: 2.75rem; border: 0; border-radius: 999px; padding: 0 .9rem; background: color-mix(in srgb, currentColor 13%, transparent); color: var(--bar-ink); font: inherit; cursor: pointer; transition: color .4s; }
+.city span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.city a:hover, .city button:hover, .search-toggle:hover { background: color-mix(in srgb, currentColor 24%, transparent); text-decoration: none; }
+.city button:disabled { opacity: .6; cursor: progress; }
+
+.tour .header-search { flex: 0 1 19rem; min-height: 2.75rem; background: color-mix(in srgb, currentColor 13%, transparent); color: inherit; }
+.tour .header-search:focus-within { box-shadow: 0 0 0 2px currentColor; }
+.tour .header-search input[type="search"] { color: inherit; }
+.tour .header-search input::placeholder { color: inherit; opacity: .85; }
+.search-toggle { display: none; }
+
+.tour .userbox .btn { color: var(--on-bar-accent); background: var(--bar-accent); border-color: var(--bar-accent); border-radius: 999px; padding-inline: 1.1rem; min-height: 2.75rem; white-space: nowrap; }
 .tour .userbox .btn:hover { filter: brightness(1.12); }
+.tour .avatar { color: var(--on-bar-accent); background: var(--bar-accent); }
+.tour .userbox .name { white-space: nowrap; }
+.sign-up { padding: .5rem .6rem; color: inherit; font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.tour .site-header :focus-visible { outline-color: currentColor; }
+
 @media (min-width: 720px) {
-    .tour .nav a { color: var(--world-ink); transition: color .4s; }
+    .tour .nav { margin-inline: auto; }
+    .tour .nav .icon { display: none; }
+    .tour .nav a { color: var(--bar-ink); transition: color .4s; }
     .tour .nav a:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+    .tour .nav .count { background: var(--bar-accent); color: var(--on-bar-accent); }
 }
+/* no room for the search box: a button opens it under the header */
+@media (max-width: 1365px) {
+    .search-toggle { display: grid; place-items: center; flex: none; width: 2.75rem; padding: 0; }
+    .tour .header-search { display: none; position: absolute; top: calc(100% - .2rem); left: clamp(1rem, 3vw, 2.5rem); right: clamp(1rem, 3vw, 2.5rem); max-width: none; background: var(--surface); color: var(--text); box-shadow: var(--lift); }
+    .tour .header-search.is-open { display: flex; }
+    .tour .userbox .name { display: none; }
+}
+/* small tablets: five links and a city only fit without the extras */
+@media (min-width: 720px) and (max-width: 1023px) {
+    .tour .site-header .inner { column-gap: .75rem; }
+    .tour .nav a { padding-inline: clamp(.35rem, 1vw, .8rem); }
+    .tour .nav a[href="#cravings"], .tour .avatar { display: none; }
+}
+@media (max-width: 719px) {
+    .tour .site-header .inner { gap: .5rem; }
+    .tour .userbox { margin-left: 0; }
+    .city { margin-left: auto; }
+    .city button { padding: 0; width: 2.75rem; justify-content: center; }
+    .city button span { position: absolute; width: 1px; height: 1px; clip: rect(0 0 0 0); }   /* only the pin; screen readers still hear the words */
+    .sign-up, .tour .avatar { display: none; }
+}
+@media (max-width: 379px) { .city a { padding: 0; width: 2.75rem; justify-content: center; } .city a span { display: none; } }
 
 /* ---------- pieces shared by all sections ---------- */
 
@@ -149,13 +197,13 @@
 }
 /* phones on their side, and very narrow ones */
 @media (max-width: 1023px) and (max-height: 600px) and (orientation: landscape) { .word { font-size: 11rem; } .stage-dish { max-height: calc(100% - 5.5rem); } }
-@media (max-width: 379px) { .stage-title { font-size: .8rem; } }
+@media (max-width: 379px) { .stage-title { font-size: .8rem; } .dock { gap: .1rem; } }
 /* phones have the tab bar at the bottom, so the stage ends above it */
 @media (max-width: 719px) { .stage { height: calc(100vh - 4rem); height: calc(100svh - 4rem); } }
 
 /* ---------- craving wall ---------- */
 
-.picks-section, .deals { max-width: 100rem; margin: 0 auto; padding: clamp(4rem, 9vw, 8rem) clamp(1rem, 3vw, 2.5rem) 0; }
+.picks-section, .deals { scroll-margin-top: calc(-1 * clamp(2rem, 8vw, 7rem)); max-width: 100rem; margin: 0 auto; padding: clamp(4rem, 9vw, 8rem) clamp(1rem, 3vw, 2.5rem) 0; }
 .picks { display: grid; gap: clamp(3.5rem, 6vw, 5rem) 1.25rem; margin-top: clamp(4rem, 8vw, 7rem); }
 .pick { position: relative; min-height: 25rem; color: var(--world-ink); perspective: 60rem; --lean-x: 0; --lean-y: 0; }
 .pick-back { position: absolute; inset: 0; overflow: hidden; border-radius: 2rem; background: var(--world); transform: rotateY(calc(var(--lean-x) * 3deg)) rotateX(calc(var(--lean-y) * -3deg)); transition: transform .35s ease-out; }
@@ -230,4 +278,22 @@
 .poster:hover img:nth-child(2) { transform: translate(4%, -8%) rotate(8deg); }
 .poster:hover img:nth-child(3) { transform: translateY(-9%); }
 
-.tour .site-footer { margin-top: 0; }
+/* ---------- footer ---------- */
+
+.tour-footer { margin-top: 0; overflow: hidden; background: var(--ink); color: #fff3d5; --world-accent: var(--turmeric); --on-accent: var(--ink); }
+.tour-footer a:not(.pill) { color: inherit; }
+.tour-footer :focus-visible { outline-color: currentColor; }
+.footer-top, .footer-small { max-width: 100rem; margin: 0 auto; padding-inline: clamp(1rem, 3vw, 2.5rem); }
+.footer-top { display: grid; gap: 3rem; padding-top: clamp(3.5rem, 7vw, 6rem); }
+.footer-lead h2 { max-width: 14ch; margin-bottom: 1.5rem; font-size: clamp(2.1rem, 4vw, 3.6rem); font-weight: 800; line-height: 1.02; letter-spacing: -.03em; }
+.site-footer .footer-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 2rem; align-items: start; }
+.footer-links h3 { margin-bottom: .6rem; color: var(--turmeric); font-size: 1rem; }
+.footer-links ul { margin: 0; padding: 0; list-style: none; }
+.footer-links li a { display: inline-block; padding: .4rem 0; }
+.footer-small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; margin-top: clamp(2.5rem, 5vw, 4rem); font-size: .9rem; }
+.footer-small p { margin: 0; }
+/* the name as wide as the screen: five letters standing on the bottom edge */
+.footer-word { display: flex; justify-content: space-between; margin-top: 2rem; padding-inline: clamp(1rem, 3vw, 2.5rem); color: var(--turmeric); font: 800 36vw / .76 var(--condensed); text-transform: uppercase; }
+/* phones: the tab bar floats over the end of the page, so the footer (not the body) reaches under it */
+@media (max-width: 719px) { .tour { padding-bottom: 0; } .tour-footer { padding-bottom: 4rem; } .footer-word { font-size: 46vw; } }
+@media (min-width: 900px) { .footer-top { grid-template-columns: 1fr 1.3fr; } }

@@ -1,11 +1,13 @@
-// The tour page: one dish fills the screen, then the craving wall, the brand band and the offers.
+// The landing page: one dish fills the screen, then the craving wall, the brand band and the offers.
 // tour-stage.js moves things, tour-worlds.js says what they are; this file connects them to the real menu, cart and offers.
 
 import { addToCart, goToLogin } from '/js/add-to-cart.js';
 import { get, session } from '/js/api.js';
+import { myCity } from '/js/my-city.js';
+import { hideOfferLinks, renderFrame } from '/js/tour-frame.js';
 import { startStage, animated } from '/js/tour-stage.js';
 import { WORLDS } from '/js/tour-worlds.js';
-import { $, chosenCoupon, failure, h, icon, offerTitle, price, renderHeader, setCartCount, show, toast, vegMark, withBusy } from '/js/ui.js';
+import { $, chosenCoupon, failure, h, icon, offerTitle, price, setCartCount, show, toast, vegMark, withBusy } from '/js/ui.js';
 
 const gsap = window.gsap;
 const user = session.user;
@@ -20,8 +22,15 @@ const searchFor = (world) => `/index.html?q=${encodeURIComponent(world.search)}`
 // ------------------------------------------------------------------ the dish behind each world
 
 const lookups = new Map();
+const refills = [];   // fills in one dish again; the stage and every tile add theirs
 
-/** Finds the dish on a real menu: { item, restaurant }, or null when no restaurant sells it. Every dish is looked up once. */
+/** The customer's city was found: prices and restaurants now have to come from there. */
+function lookAgain() {
+    lookups.clear();
+    refills.forEach((fill) => fill());
+}
+
+/** Finds the dish on a real menu: { item, restaurant }, or null when no restaurant sells it. Every dish is looked up once per city. */
 function lookup(world) {
     if (!lookups.has(world.key)) {
         const promise = findOnMenus(world);
@@ -32,7 +41,11 @@ function lookup(world) {
 }
 
 async function findOnMenus(world) {
-    const found = await get(`/api/restaurants?q=${encodeURIComponent(world.dish)}&size=5`, { auth: false });
+    const query = new URLSearchParams({ q: world.dish, size: 5 });
+    if (myCity.get()) {
+        query.set('city', myCity.get());
+    }
+    const found = await get(`/api/restaurants?${query}`, { auth: false });
     const openFirst = [...found.content].sort((a, b) => Number(b.open) - Number(a.open));
     for (const restaurant of openFirst) {
         const menu = await get(`/api/restaurants/${restaurant.id}/menu`, { auth: false });
@@ -60,13 +73,14 @@ function offerToBuy(world, found) {
 
 /** Fills a price, a "from ..." line and a button; used by the stage and by the craving wall. `isCurrent` drops late answers. */
 async function fillIn({ world, priceHost, fromHost, button, isCurrent = () => true }) {
+    const answer = lookup(world);
     let found;
     try {
-        found = await lookup(world);
+        found = await answer;
     } catch {
         return;   // the button still works: pressing it tries again and shows the error
     }
-    if (!isCurrent()) {
+    if (!isCurrent() || lookups.get(world.key) !== answer) {   // another dish by now, or another city
         return;
     }
     show(priceHost, found ? price(found.item.price) : null);
@@ -87,7 +101,7 @@ async function buy(world, button, dishImage) {
             return;
         }
         if (!user) {
-            goToLogin(`/tour.html?dish=${world.key}`);
+            goToLogin(`/?dish=${world.key}`);
             return;
         }
         const cart = await addToCart(found.item.id);
@@ -131,6 +145,10 @@ async function flyToCart(dishImage) {
 function setUpStage() {
     const button = $('#buy-button');
     let shown = null;
+    const fill = () => {
+        const world = shown;
+        return fillIn({ world, priceHost: $('#dish-price'), fromHost: $('#dish-from'), button, isCurrent: () => shown === world });
+    };
 
     const stage = startStage(WORLDS, {
         first: Math.max(0, WORLDS.findIndex((world) => world.key === new URLSearchParams(location.search).get('dish'))),
@@ -143,9 +161,10 @@ function setUpStage() {
             show(button, 'Add to cart');
             button.setAttribute('aria-label', `Add ${world.dish} to cart`);
             $('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue('--world').trim();
-            fillIn({ world, priceHost: $('#dish-price'), fromHost: $('#dish-from'), button, isCurrent: () => shown === world });
+            fill();
         },
     });
+    refills.push(fill);
     button.addEventListener('click', () => {
         const world = shown;
         withBusy(button, () => buy(world, button, $(`.stage-dish[data-world="${world.key}"]`)));
@@ -171,7 +190,9 @@ function cravingTile(world) {
             world.dish.toLowerCase() === world.label.toLowerCase() ? null : h('p', {}, world.dish), fromHost,
             h('div', { class: 'pick-buy' }, priceHost, button)));
     tilt(tile);
-    fillIn({ world, priceHost, fromHost, button });
+    const fill = () => fillIn({ world, priceHost, fromHost, button });
+    refills.push(fill);
+    fill();
     return tile;
 }
 
@@ -215,13 +236,17 @@ function offerPoster(offer, index, redraw) {
 
 async function showOffers() {
     if (!canOrder) {
-        return;
+        return;   // their header and footer have no offer links
     }
     let offers;
     try {
         offers = (await get('/api/offers', { auth: false })).slice(0, 3);
     } catch {
-        return;   // the page works fine without offers
+        offers = [];   // the page works fine without offers
+    }
+    if (offers.length === 0) {
+        hideOfferLinks();
+        return;
     }
     const redraw = (focusCode) => {
         show($('#posters'), offers.map((offer, index) => offerPoster(offer, index, redraw)));
@@ -230,7 +255,7 @@ async function showOffers() {
         }
     };
     redraw();
-    $('#deals').classList.toggle('hidden', offers.length === 0);
+    $('#deals').classList.remove('hidden');
     if (window.ScrollTrigger) {
         window.ScrollTrigger.refresh();   // the page became longer
     }
@@ -262,7 +287,7 @@ function moveWithScroll() {
 
 // ------------------------------------------------------------------ start
 
-renderHeader('tour');
+renderFrame({ onCity: lookAgain });
 setUpStage();
 show($('#picks'), WORLDS.map(cravingTile));
 moveWithScroll();

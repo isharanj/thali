@@ -137,6 +137,8 @@ const ICONS = {
     left: ['M15 5l-7 7 7 7'],
     right: ['M9 5l7 7-7 7'],
     check: ['M5 12.5l4.5 4.5L19 7.5'],
+    tag: ['M3 11.5V4h7.5L21 14.5 14.5 21 3 11.5z', 'M7.5 8h.01'],
+    flame: ['M12 3c.6 4 6 5.6 6 11a6 6 0 0 1-12 0c0-2.2 1-3.7 2.2-4.8.2 1.9 1 2.9 2 3.1C10 9 10.2 6 12 3z'],
     scooter: ['M6 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', 'M18 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', 'M8.5 17.5h7L13.5 5H17', 'M3.5 12h6.5v5.5'],
     star: ['M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.7l6.2-.9L12 3z'],
 };
@@ -283,51 +285,52 @@ export async function refreshCartCount() {
     }
 }
 
-/**
- * The header, plus the footer on every page. `active` is the key of the current link ('home', 'cart', ...).
- * Shoppers also get a search box; the home page has its own, bigger one, so it is left out there.
- */
-export function renderHeader(active) {
-    const host = document.getElementById('site-header');
-    const user = session.user;
-    const isShopper = !user || user.role === 'CUSTOMER';
-    const links = [['home', '/index.html', 'Restaurants', 'home']];
-    if (user && user.role === 'CUSTOMER') {
-        links.push(['orders', '/orders.html', 'My orders', 'bag'], ['cart', '/cart.html', 'Cart', 'cart']);
-    }
-    if (user && user.role === 'RESTAURANT_OWNER') {
-        links.push(['owner', '/owner.html', 'Dashboard', 'chart']);
-    }
-    if (user && user.role === 'DELIVERY_PARTNER') {
-        links.push(['delivery', '/delivery.html', 'Deliveries', 'bag']);
-    }
-    if (user && user.role === 'ADMIN') {
-        links.push(['admin', '/admin.html', 'Admin', 'chart']);
-    }
+/** The links that depend on who is logged in, as [key, address, label, icon]. Guests have none. */
+export function accountLinks(user) {
+    return {
+        CUSTOMER: [['orders', '/orders.html', 'My orders', 'bag'], ['cart', '/cart.html', 'Cart', 'cart']],
+        RESTAURANT_OWNER: [['owner', '/owner.html', 'Dashboard', 'chart']],
+        DELIVERY_PARTNER: [['delivery', '/delivery.html', 'Deliveries', 'bag']],
+        ADMIN: [['admin', '/admin.html', 'Admin', 'chart']],
+    }[user && user.role] || [];
+}
 
-    const nav = h('nav', { class: 'nav', 'aria-label': 'Main' },
+export function navigation(links, active) {
+    return h('nav', { class: 'nav', 'aria-label': 'Main' },
         links.map(([key, href, label, iconName]) => h('a', { href, 'aria-current': key === active ? 'page' : null },
             icon(iconName), label, key === 'cart' ? h('span', { class: 'count hidden', id: 'cart-count' }) : null)));
+}
 
-    const search = isShopper && active !== 'home'
-        ? h('form', { class: 'header-search', action: '/index.html', role: 'search' }, icon('search'),
-            h('input', { type: 'search', name: 'q', maxlength: 100, placeholder: 'Search for a dish or restaurant', 'aria-label': 'Search for a dish or restaurant' }))
-        : null;
+export const brand = () => h('a', { class: 'brand', href: '/' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'Thali');
 
-    const next = encodeURIComponent(location.pathname + location.search);
-    const userBox = user
-        ? h('div', { class: 'userbox' },
-            h('span', { class: 'avatar', 'aria-hidden': 'true' }, user.fullName.trim().charAt(0).toUpperCase()),
+export const searchForm = (props = {}) => h('form', { class: 'header-search', action: '/index.html', role: 'search', ...props }, icon('search'),
+    h('input', { type: 'search', name: 'q', maxlength: 100, placeholder: 'Search for a dish or restaurant', 'aria-label': 'Search for a dish or restaurant' }));
+
+/** Name and "Log out" for a user; for a guest whatever links the page wants to offer. */
+export function userBox(user, ...guestLinks) {
+    return h('div', { class: 'userbox' }, user
+        ? [h('span', { class: 'avatar', 'aria-hidden': 'true' }, user.fullName.trim().charAt(0).toUpperCase()),
             h('span', { class: 'name' }, user.fullName),
-            h('button', { class: 'btn secondary small', type: 'button', onclick: logout }, 'Log out'))
-        : h('div', { class: 'userbox' }, h('a', { class: 'btn small', href: `/auth.html?next=${next}` }, 'Log in'));
+            h('button', { class: 'btn secondary small', type: 'button', onclick: logout }, 'Log out')]
+        : guestLinks);
+}
 
-    show(host, h('div', { class: 'inner' },
-        h('a', { class: 'brand', href: '/index.html' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'Thali'),
-        search, nav, userBox));
-    if (!document.querySelector('.site-footer')) {
-        document.body.append(footer());
-    }
+/**
+ * The header, plus the footer on every page. `active` is the key of the current link ('home', 'cart', ...).
+ * Shoppers also get a search box; the restaurant list has its own, bigger one, so it is left out there.
+ * The landing page has a header and footer of its own (tour-frame.js), built from the same pieces.
+ */
+export function renderHeader(active) {
+    const user = session.user;
+    const isShopper = !user || user.role === 'CUSTOMER';
+    const next = encodeURIComponent(location.pathname + location.search);
+
+    show(document.getElementById('site-header'), h('div', { class: 'inner' },
+        brand(),
+        isShopper && active !== 'home' ? searchForm() : null,
+        navigation([['home', '/index.html', 'Restaurants', 'home'], ...accountLinks(user)], active),
+        userBox(user, h('a', { class: 'btn small', href: `/auth.html?next=${next}` }, 'Log in'))));
+    document.body.append(footer());
     if (user && user.role === 'CUSTOMER') {
         refreshCartCount();
     }
@@ -337,7 +340,7 @@ function footer() {
     return h('footer', { class: 'site-footer' }, h('div', { class: 'inner' },
         h('span', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'Thali'),
         h('nav', { 'aria-label': 'Footer' },
-            h('a', { href: '/tour.html' }, 'Pick your craving'),
+            h('a', { href: '/' }, 'Pick your craving'),
             h('a', { href: '/auth.html?mode=register&role=RESTAURANT_OWNER' }, 'List your restaurant'),
             h('a', { href: '/auth.html?mode=register&role=DELIVERY_PARTNER' }, 'Deliver with Thali'),
             h('a', { href: '/credits.html' }, 'Photo credits'))));
@@ -346,7 +349,7 @@ function footer() {
 export function logout() {
     session.clear();
     chosenCoupon.set('');
-    location.href = '/index.html';
+    location.href = '/';
 }
 
 /**

@@ -10,6 +10,10 @@ Built as a portfolio project with **Java 21, Spring Boot 3, MySQL 8, Spring Secu
 
 ## Screenshots
 
+| Front page | Footer |
+| --- | --- |
+| ![Front page](docs/screenshots/front-page.png) | ![Footer of the front page](docs/screenshots/front-page-footer.png) |
+
 | Restaurants and filters | Menu and cart |
 | --- | --- |
 | ![Home page](docs/screenshots/home.png) | ![Menu and cart](docs/screenshots/menu-cart.png) |
@@ -304,8 +308,8 @@ Plain HTML, CSS and JavaScript (ES modules, `fetch`), no framework and no build 
 
 | Page | File | Who |
 |---|---|---|
-| Home: search by dish or restaurant, dish shortcuts, offers, filters (city, price range, rating, veg-only), sort, paging | `index.html` + `js/home.js` | anyone |
-| Pick your craving: five dishes, one full screen each, with animated changes, then all five as tiles and the current offers | `tour.html` + `js/tour.js` | anyone browses, customers add |
+| **Front page (`/`)**, "Pick your craving": five dishes, one full screen each, with animated changes, then all five as tiles and the current offers | `tour.html` + `js/tour.js` | anyone browses, customers add |
+| Restaurants: search by dish or restaurant, dish shortcuts, offers, filters (city, price range, rating, veg-only), sort, paging | `index.html` + `js/home.js` | anyone |
 | Restaurant menu with photos, search within the menu, cart beside it, reviews | `restaurant.html` + `js/restaurant.js` | anyone browses, customers add |
 | Cart and checkout (quantities, offers and coupons, address, payment, notes) | `cart.html` + `js/cart.js` | customer |
 | Live order tracking with a map, rating a delivered order | `order.html` + `js/order.js` | customer |
@@ -324,8 +328,8 @@ How it works:
 
 - **Look:** all colours, spacing and dark mode are CSS variables at the top of `style.css`. Dark mode follows the device setting. Under 720px the menu becomes a tab bar at the bottom of the screen.
 - **Photos and fonts** are files in this project (`images/`, `css/fonts/`), so the pages do not depend on another site (the one exception is the map, see below). The photos have free licences that require naming the author, which is what `credits.html` is for: when you add or replace a photo, update that page too. A dish or restaurant without a photo shows a coloured tile with its initial.
-- **Pick your craving (`tour.html`):** `js/tour-worlds.js` holds the words and ingredient positions of the five dishes, the colours are in `css/tour.css` under `[data-world]`, `js/tour-stage.js` animates the change from one to the next, and `js/tour.js` connects them to the API. Each dish is found by name on a real menu, so prices, restaurants and offers are live; a dish nobody sells turns its button into a search. Only one change runs at a time: a click during a change speeds it up and the latest click wins. With "reduce motion" switched on, or if GSAP cannot load, dishes are swapped without animation.
-- **Your city:** the home page asks the browser for the customer's position once per visit (the browser asks for permission), rounds it to about 1 km and gets the closest delivery city from `GET /api/restaurants/nearest-city`. The position is not stored and not sent to any other service. The city found or typed is remembered in `sessionStorage`; without permission the customer types it, as before.
+- **Front page (`tour.html`):** `FrontPageConfig` forwards `/` to it; the restaurant list stays at `/index.html`. It has a header and footer of its own (`js/tour-frame.js`, built from the same pieces in `js/ui.js` as every other header): see-through over the first dish, a solid bar further down. `js/tour-worlds.js` holds the words and ingredient positions of the five dishes, the colours are in `css/tour.css` under `[data-world]`, `js/tour-stage.js` animates the change from one to the next, and `js/tour.js` connects them to the API. Each dish is found by name on a real menu, so prices, restaurants and offers are live; a dish nobody sells turns its button into a search. When the customer's city is known, only restaurants there count. Only one change runs at a time: a click during a change speeds it up and the latest click wins. With "reduce motion" switched on, or if GSAP cannot load, dishes are swapped without animation.
+- **Your city:** the restaurant list asks the browser for the customer's position once per visit (the browser asks for permission); the front page only does so after a press on "Find my city", or by itself when permission was given earlier. The page rounds it to about 1 km and gets the closest delivery city from `GET /api/restaurants/nearest-city`. The position is not stored and not sent to any other service. The city found or typed is remembered in `sessionStorage`; without permission the customer types it, as before.
 - **Login:** the JWT is kept in `localStorage` and sent as `Authorization: Bearer ...`. A 401 clears it and returns to the login page.
 - **Safety:** server data is only ever inserted as text (never `innerHTML`), so a restaurant named `<script>` is just shown as text. A test (`StaticAssetsTest`) fails the build if `innerHTML` and similar calls appear.
 - **Live tracking:** the order page opens a WebSocket to `/ws` and speaks STOMP. The JWT is sent in the STOMP `CONNECT` frame (browsers cannot set headers on a WebSocket handshake). It subscribes to `/topic/orders/{id}`; the server only lets the order's customer, its restaurant's owner or its delivery partner subscribe (`WebSocketAuthInterceptor`). Messages carry only `{orderId, status, previousStatus, at}`, and the page then re-fetches the order over REST, so REST stays the single source of truth. A 20-second poll and automatic reconnect cover dropped connections and changes that publish no message (payment, delivery partner). Clients cannot send messages to the server.

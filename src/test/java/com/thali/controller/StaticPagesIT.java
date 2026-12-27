@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.thali.support.AbstractIntegrationTest;
@@ -31,18 +32,18 @@ class StaticPagesIT extends AbstractIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/css/style.css", "/js/api.js", "/js/ui.js", "/js/stomp-lite.js", "/js/payment.js", "/js/vendor/leaflet/leaflet.js", "/js/vendor/leaflet/leaflet.css", "/css/fonts/figtree.woff2", "/images/food/masala-dosa.jpg",
-        "/css/tour.css", "/js/tour.js", "/js/vendor/gsap/gsap.min.js", "/images/tour/chicken-biryani.webp", "/images/tour/pieces/basil.svg"})
+        "/css/tour.css", "/js/tour.js", "/js/tour-frame.js", "/js/vendor/gsap/gsap.min.js", "/images/tour/chicken-biryani.webp", "/images/tour/pieces/basil.svg"})
     void stylesAndScriptsAreServedWithoutLoggingIn(String asset) throws Exception {
         mockMvc.perform(get(asset)).andExpect(status().isOk());
     }
 
     @Test
-    void theRootAddressIsPublicToo() throws Exception {
-        mockMvc.perform(get("/")).andExpect(status().isOk()); // Spring forwards "/" to index.html
+    void theRootAddressIsPublicAndShowsTheLandingPage() throws Exception {
+        mockMvc.perform(get("/")).andExpect(status().isOk()).andExpect(forwardedUrl("/tour.html"));
     }
 
     @Test
-    void theHomePageIsTheRestaurantListNotTheOldHealthCheck() throws Exception {
+    void indexIsTheRestaurantListNotTheOldHealthCheck() throws Exception {
         String html = mockMvc.perform(get("/index.html")).andReturn().getResponse().getContentAsString();
 
         assertThat(html).contains("home.js").doesNotContain("api/health");
