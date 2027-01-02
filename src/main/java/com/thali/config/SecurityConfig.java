@@ -35,7 +35,7 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                 // The WebSocket handshake carries no JWT (browsers cannot add headers); WebSocketAuthInterceptor checks the token inside STOMP.
                 .requestMatchers("/ws", "/ws/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/restaurants", "/api/restaurants/*", "/api/offers").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/restaurants", "/api/restaurants/*", "/api/offers", "/api/assistant/status").permitAll()
                 // Razorpay's servers call this and have no JWT; the controller checks the request's HMAC signature instead.
                 .requestMatchers(HttpMethod.POST, "/api/payments/razorpay/webhook").permitAll()
                 // One URL prefix per role. A logged-in user with the wrong role gets 403, an anonymous one gets 401.

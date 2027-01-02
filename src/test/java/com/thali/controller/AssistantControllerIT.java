@@ -114,6 +114,11 @@ class AssistantControllerIT extends AbstractApiIT {
     }
 
     @Test
+    void theStatusIsPublic() throws Exception {
+        doGet("/api/assistant/status", null).andExpect(status().isOk()).andExpect(jsonPath("$.available").value(true));
+    }
+
+    @Test
     void refusesInvalidInput() throws Exception {
         for (String body : List.of("{}", "{\"message\":\" \"}", "{\"message\":\"" + "x".repeat(501) + "\"}",
                 "{\"message\":\"Hi\",\"history\":[{\"role\":\"CUSTOMER\"}]}", "{\"message\":\"Hi\",\"history\":[null]}",

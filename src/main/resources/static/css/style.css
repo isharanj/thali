@@ -1,6 +1,6 @@
 /* Thali: one stylesheet for every page.
    Mobile first; wider screens only add columns. Colours, sizes and fonts come from the variables below.
-   Order: tokens, base, header, buttons and forms, shared pieces, home, restaurant, cart, login, orders, footer. */
+   Order: tokens, base, header, buttons and forms, shared pieces, home, restaurant, cart, login, orders, chat assistant, footer. */
 
 @font-face { font-family: "Figtree"; src: url("/css/fonts/figtree.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 /* the rupee sign and accented letters live in a second, rarely needed file */
@@ -507,6 +507,35 @@ a.order-card { display: flex; }
 .track-pin.restaurant { background: #a82708; }
 .track-pin.home { background: #13763a; }
 .track-pin.rider { background: #1f55b5; }
+
+/* ---------- chat assistant ---------- */
+
+/* above the phone's tab bar, and above the cart bar where there is one */
+.chat-open { position: fixed; right: 1rem; bottom: calc(4.9rem + env(safe-area-inset-bottom)); z-index: 36; display: inline-flex; align-items: center; gap: .5rem; min-height: 3rem; padding: .6rem 1.1rem; border: 0; border-radius: 999px; background: var(--brand); color: var(--on-brand); box-shadow: var(--lift); font: inherit; font-weight: 700; cursor: pointer; }
+.chat-open:hover { background: var(--brand-dark); }
+.chat-open.tucked { display: none; }
+@media (max-width: 719px) { .chat-open span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .chat-open { width: 3.25rem; height: 3.25rem; padding: 0; justify-content: center; } body:has(.cart-bar) .chat-open { bottom: calc(8.4rem + env(safe-area-inset-bottom)); } }
+@media (min-width: 720px) { .chat-open { bottom: 1.25rem; right: 1.25rem; } }
+@media (min-width: 720px) and (max-width: 999px) { body:has(.cart-bar) .chat-open { bottom: 5rem; } }
+
+.chat { position: fixed; inset: auto 0 0; z-index: 50; display: flex; flex-direction: column; height: min(38rem, 88vh); height: min(38rem, 88dvh); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; box-shadow: var(--lift); }
+@media (min-width: 720px) { .chat { inset: auto 1.25rem 1.25rem auto; width: 24rem; height: min(38rem, calc(100vh - 2.5rem)); border-radius: var(--radius); } }
+.chat-head { display: flex; align-items: center; gap: .5rem; padding: .75rem .75rem .75rem 1rem; border-bottom: 1px solid var(--border); }
+.chat-head h2 { flex: 1; margin: 0; font-size: 1.15rem; }
+.chat-head .close { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.chat-head .close:hover { background: var(--sunken); }
+.chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .6rem; padding: 1rem; }
+.chat-line { max-width: 88%; margin: 0; padding: .6rem .85rem; border-radius: var(--radius); white-space: pre-line; overflow-wrap: anywhere; }
+.chat-line.assistant { align-self: flex-start; background: var(--sunken); border-bottom-left-radius: 4px; }
+.chat-line.customer { align-self: flex-end; background: var(--brand); color: var(--on-brand); border-bottom-right-radius: 4px; }
+.chat-line.error { align-self: flex-start; background: var(--bad-soft); color: var(--bad); }
+.chat-line.waiting { color: var(--muted); animation: pulse 1.4s infinite; }
+.chat-log .chips { margin: 0; }
+.chat-log .chip { text-align: left; }
+.chat-form { display: flex; gap: .5rem; padding: .75rem 1rem .5rem; border-top: 1px solid var(--border); }
+.chat-form input { flex: 1; min-width: 0; }
+.chat-form .btn { flex: none; width: 2.9rem; padding: 0; justify-content: center; }
+.chat-note { margin: 0; padding: 0 1rem calc(.75rem + env(safe-area-inset-bottom)); color: var(--muted); font-size: .78rem; line-height: 1.35; }
 
 /* ---------- footer ---------- */
 

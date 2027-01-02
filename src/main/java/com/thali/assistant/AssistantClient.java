@@ -9,6 +9,9 @@ import java.util.List;
  */
 public interface AssistantClient {
 
+    /** False if no API key is set; then {@link #next} always fails. */
+    boolean isConfigured();
+
     /**
      * Sends the conversation and returns the model's next step. Keeps no state: every call carries the whole conversation.
      *

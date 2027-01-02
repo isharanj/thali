@@ -8,6 +8,7 @@ import com.thali.assistant.ToolResult;
 import com.thali.dto.AssistantRequest;
 import com.thali.dto.AssistantResponse;
 import com.thali.dto.AssistantRole;
+import com.thali.dto.AssistantStatusResponse;
 import com.thali.dto.AssistantTurn;
 import com.thali.exception.BadRequestException;
 import com.thali.exception.ResourceNotFoundException;
@@ -54,6 +55,10 @@ public class AssistantService {
         this.client = client;
         this.toolFactory = toolFactory;
         this.rateLimiter = rateLimiter;
+    }
+
+    public AssistantStatusResponse status() {
+        return new AssistantStatusResponse(client.isConfigured());
     }
 
     /** @param customerEmail from the login token. Tools get it from here, never from the model, so nobody can ask for someone else's orders. */

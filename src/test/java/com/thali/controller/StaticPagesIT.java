@@ -31,7 +31,7 @@ class StaticPagesIT extends AbstractIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/css/style.css", "/js/api.js", "/js/ui.js", "/js/stomp-lite.js", "/js/payment.js", "/js/vendor/leaflet/leaflet.js", "/js/vendor/leaflet/leaflet.css", "/css/fonts/figtree.woff2", "/images/food/masala-dosa.jpg",
+    @ValueSource(strings = {"/css/style.css", "/js/api.js", "/js/ui.js", "/js/assistant.js", "/js/stomp-lite.js", "/js/payment.js", "/js/vendor/leaflet/leaflet.js", "/js/vendor/leaflet/leaflet.css", "/css/fonts/figtree.woff2", "/images/food/masala-dosa.jpg",
         "/css/tour.css", "/js/tour.js", "/js/tour-frame.js", "/js/vendor/gsap/gsap.min.js", "/images/tour/chicken-biryani.webp", "/images/tour/pieces/basil.svg"})
     void stylesAndScriptsAreServedWithoutLoggingIn(String asset) throws Exception {
         mockMvc.perform(get(asset)).andExpect(status().isOk());

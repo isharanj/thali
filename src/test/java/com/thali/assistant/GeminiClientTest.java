@@ -133,6 +133,8 @@ class GeminiClientTest {
     void withoutAKeyNothingIsSent() {
         GeminiClient unconfigured = clientWithKey("");
 
+        assertThat(unconfigured.isConfigured()).isFalse();
+        assertThat(gemini.isConfigured()).isTrue();
         assertThatThrownBy(() -> unconfigured.next("Rules", TOOLS, QUESTION)).isInstanceOf(AssistantNotConfiguredException.class);
         server.verify();
     }

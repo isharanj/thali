@@ -37,8 +37,13 @@ public class GeminiClient implements AssistantClient {
     }
 
     @Override
+    public boolean isConfigured() {
+        return properties.isConfigured();
+    }
+
+    @Override
     public ModelReply next(String instructions, List<AssistantTool> tools, List<ChatMessage> conversation) {
-        if (!properties.isConfigured()) {
+        if (!isConfigured()) {
             throw new AssistantNotConfiguredException();
         }
         Map<String, Object> body = Map.of(

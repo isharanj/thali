@@ -47,6 +47,11 @@ public class FakeAssistantClient implements AssistantClient {
     }
 
     @Override
+    public boolean isConfigured() {
+        return true;
+    }
+
+    @Override
     public ModelReply next(String instructions, List<AssistantTool> tools, List<ChatMessage> conversation) {
         received.add(conversation);
         Object next = script.remove();

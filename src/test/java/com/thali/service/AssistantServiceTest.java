@@ -60,6 +60,11 @@ class AssistantServiceTest {
     }
 
     @Test
+    void saysThatItIsSwitchedOn() {
+        assertThat(service.status().available()).isTrue();
+    }
+
+    @Test
     void answersDirectlyWhenNoToolIsNeeded() {
         client.willAnswer("Hello!");
 

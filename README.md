@@ -234,6 +234,7 @@ Every error returns the same JSON shape (`timestamp`, `status`, `error`, `messag
 | `POST /api/delivery/orders/{id}/pick-up` | `DELIVERY_PARTNER` | Step 2: collect the food (order becomes `OUT_FOR_DELIVERY`); needs step 1 |
 | `PUT /api/delivery/orders/{id}/position` | `DELIVERY_PARTNER` | Between steps 2 and 3: where the partner is now (`latitude`, `longitude`); 409 at any other time |
 | `POST /api/delivery/orders/{id}/deliver` | `DELIVERY_PARTNER` | Step 3: hand it to the customer (order becomes `DELIVERED`) |
+| `GET /api/assistant/status` | public | `{"available": true}` if a Gemini key is set; the chat button only shows then |
 | `POST /api/assistant/messages` | `CUSTOMER` | Ask the AI assistant (see "AI assistant") |
 | `GET /api/cart` | `CUSTOMER` | The caller's cart with line totals and subtotal |
 | `POST /api/cart/items` | `CUSTOMER` | Add an item (`menuItemId`, `quantity` 1-50, optional `replaceCart`) |
@@ -290,13 +291,14 @@ The response is `{content, page, size, totalElements, totalPages}`. Example: `/a
 
 ### AI assistant
 
-`POST /api/assistant/messages` with `{"message": "Something spicy and vegetarian under 250 rupees"}` answers `{"reply": "..."}`. To continue a conversation, send the earlier lines along: `"history": [{"role": "CUSTOMER", "text": "..."}, {"role": "ASSISTANT", "text": "..."}]` (at most 10; the server stores no chats). There is no chat box in the browser yet.
+`POST /api/assistant/messages` with `{"message": "Something spicy and vegetarian under 250 rupees"}` answers `{"reply": "..."}`. To continue a conversation, send the earlier lines along: `"history": [{"role": "CUSTOMER", "text": "..."}, {"role": "ASSISTANT", "text": "..."}]` (at most 10; the server stores no chats). In the browser this is the "Ask Thali" button on the customer pages (`js/assistant.js`).
 
 - **How it works:** the model cannot reach the database. It gets a list of **tools** (find dishes, find restaurants, get a menu, list offers, list the customer's own latest orders). It asks for one, `AssistantService` runs it through the normal services and sends the result back, until the model can answer (at most 4 rounds).
 - **Read only:** no tool can change a cart or place, pay for or cancel an order.
 - **Own data only:** the customer comes from the login token, never from the model, so no question can reach someone else's orders.
 - **What leaves the server:** the customer's messages and the tool results go to Google. Tools leave out names, addresses, phone numbers and positions, but customers can type anything.
 - **Limits:** 5 messages per customer per minute and 200 per day for everyone together (`ASSISTANT_MESSAGES_PER_MINUTE`, `ASSISTANT_MESSAGES_PER_DAY`), counted in memory, so they restart with the app. One message can cost up to 5 calls of Google's quota.
+- **The chat box** keeps the conversation in the browser tab only (`sessionStorage`) and forgets it after logging out. Guests are asked to log in. Answers are shown as plain text, never as HTML.
 - **Errors:** 503 `ASSISTANT_NOT_CONFIGURED` without a key, 429 `ASSISTANT_BUSY` when a limit or Google's quota is reached, 502 `ASSISTANT_UNAVAILABLE` when Gemini fails. The rest of the app is not affected.
 - **Before you use a free-tier key on a public site**, read [Google's terms](https://ai.google.dev/gemini-api/terms): free-tier chats may be read by people and used to improve Google's products, and apps offered to users in the EEA, the UK or Switzerland need the paid tier.
 
@@ -339,7 +341,7 @@ Plain HTML, CSS and JavaScript (ES modules, `fetch`), no framework and no build 
 | Photo credits: author and licence of every photo | `credits.html` + `js/credits.js` | anyone |
 
 Shared code: `js/api.js` (fetch wrapper, token storage), `js/ui.js` (safe element builder, header, icons, photos, dialogs, toasts),
-`js/add-to-cart.js` (adding a dish, with the "start a new cart?" question), `js/bill.js`, `js/payment.js` (Razorpay Checkout), `js/stomp-lite.js` (tiny STOMP client), `js/tracking-map.js` (live map), `js/location-sharing.js` (rider's GPS), `css/style.css`.
+`js/add-to-cart.js` (adding a dish, with the "start a new cart?" question), `js/bill.js`, `js/payment.js` (Razorpay Checkout), `js/stomp-lite.js` (tiny STOMP client), `js/tracking-map.js` (live map), `js/location-sharing.js` (rider's GPS), `js/assistant.js` (chat with the AI assistant), `css/style.css`.
 Two libraries, kept as files in the project: `js/vendor/leaflet` ([Leaflet](https://leafletjs.com) 1.9.4, BSD-2 licence) draws the map, and `js/vendor/gsap` ([GSAP](https://gsap.com) 3.15.1 with ScrollTrigger, [standard "no charge" licence](https://gsap.com/standard-license)) moves things on `tour.html`. Only the page that needs a library loads it.
 
 How it works:
