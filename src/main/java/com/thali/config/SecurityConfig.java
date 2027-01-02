@@ -40,7 +40,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/payments/razorpay/webhook").permitAll()
                 // One URL prefix per role. A logged-in user with the wrong role gets 403, an anonymous one gets 401.
                 .requestMatchers(HttpMethod.GET, "/api/restaurants/*/menu", "/api/restaurants/*/reviews").permitAll()
-                .requestMatchers("/api/cart/**", "/api/orders/**", "/api/addresses/**").hasRole("CUSTOMER")
+                .requestMatchers("/api/cart/**", "/api/orders/**", "/api/addresses/**", "/api/assistant/**").hasRole("CUSTOMER")
                 .requestMatchers("/api/owner/**").hasRole("RESTAURANT_OWNER")
                 .requestMatchers("/api/delivery/**").hasRole("DELIVERY_PARTNER")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

@@ -1,5 +1,7 @@
 package com.thali.service;
 
+import com.thali.dto.DishResponse;
+import com.thali.dto.DishSearchCriteria;
 import com.thali.dto.MenuCategoryRequest;
 import com.thali.dto.MenuCategoryResponse;
 import com.thali.dto.MenuItemRequest;
@@ -17,6 +19,7 @@ import com.thali.repository.MenuItemRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -81,6 +84,13 @@ public class MenuService {
     @Transactional(readOnly = true)
     public MenuResponse getPublicMenu(Long restaurantId) {
         return buildMenu(restaurantService.findPublicRestaurant(restaurantId), true);
+    }
+
+    /** Dishes across all restaurants customers may see, open and best rated restaurants first, at most {@code maxResults}. */
+    @Transactional(readOnly = true)
+    public List<DishResponse> searchDishes(DishSearchCriteria criteria, int maxResults) {
+        return menuItemRepository.searchDishes(criteria.text(), criteria.cuisine(), criteria.city(), criteria.vegetarianOnly(),
+            criteria.maxPrice(), Limit.of(maxResults)).stream().map(MenuMapper::toDish).toList();
     }
 
     /** What the owner sees: everything, including items switched off. */

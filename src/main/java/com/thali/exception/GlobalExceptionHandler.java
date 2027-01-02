@@ -85,6 +85,32 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             ex.getMessage(), request.getRequestURI(), PaymentsNotConfiguredException.CODE));
     }
 
+    @ExceptionHandler(AssistantNotConfiguredException.class)
+    public ResponseEntity<ErrorResponse> handleAssistantNotConfigured(AssistantNotConfiguredException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
+        return ResponseEntity.status(status).body(ErrorResponse.withCode(status.value(), status.getReasonPhrase(),
+            ex.getMessage(), request.getRequestURI(), AssistantNotConfiguredException.CODE));
+    }
+
+    @ExceptionHandler(AssistantBusyException.class)
+    public ResponseEntity<ErrorResponse> handleAssistantBusy(AssistantBusyException ex, HttpServletRequest request) {
+        if (ex.getCause() != null) { // the provider's quota, not our own limit
+            log.warn("AI provider quota reached: {}", ex.getCause().getMessage());
+        }
+        HttpStatus status = HttpStatus.TOO_MANY_REQUESTS;
+        return ResponseEntity.status(status).body(ErrorResponse.withCode(status.value(), status.getReasonPhrase(),
+            ex.getMessage(), request.getRequestURI(), AssistantBusyException.CODE));
+    }
+
+    /** As with payments: the provider's own error text is logged for us but never sent to the customer. */
+    @ExceptionHandler(AssistantUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleAssistantUnavailable(AssistantUnavailableException ex, HttpServletRequest request) {
+        log.error("AI provider failure on {}", request.getRequestURI(), ex);
+        HttpStatus status = HttpStatus.BAD_GATEWAY;
+        return ResponseEntity.status(status).body(ErrorResponse.withCode(status.value(), status.getReasonPhrase(),
+            "The assistant is not responding. Please try again in a moment.", request.getRequestURI(), AssistantUnavailableException.CODE));
+    }
+
     @ExceptionHandler(ActionNotPermittedException.class)
     public ResponseEntity<ErrorResponse> handleActionNotPermitted(ActionNotPermittedException ex, HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI(), List.of());

@@ -21,6 +21,11 @@ thali:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  assistant:          # AI chat assistant (Google Gemini); see .env.example
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    messages-per-minute: ${ASSISTANT_MESSAGES_PER_MINUTE:5}   # per customer
+    messages-per-day: ${ASSISTANT_MESSAGES_PER_DAY:200}       # all customers together
   pricing:
     gst-rate: ${GST_RATE:0.05}        # 5% GST on the bill before tax
   delivery:

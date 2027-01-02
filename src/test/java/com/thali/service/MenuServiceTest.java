@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thali.dto.DishSearchCriteria;
 import com.thali.dto.MenuCategoryRequest;
 import com.thali.dto.MenuCategoryResponse;
 import com.thali.dto.MenuItemRequest;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Limit;
 
 @ExtendWith(MockitoExtension.class)
 class MenuServiceTest {
@@ -198,5 +200,20 @@ class MenuServiceTest {
         assertThatThrownBy(() -> menuService.updateItem(OWNER, 1L, 555L, itemRequest(10L, true)))
             .isInstanceOf(ResourceNotFoundException.class)
             .hasMessageContaining("item");
+    }
+
+    @Test
+    void searchDishesSaysWhereEachDishIsSold() {
+        restaurant.setCuisine("Indian");
+        MenuItem paneer = withId(new MenuItem(mains, "Paneer Tikka", new BigDecimal("180.00")), 100L);
+        when(menuItemRepository.searchDishes("paneer", "Indian", "Pune", true, BigDecimal.TEN, Limit.of(15))).thenReturn(List.of(paneer));
+
+        assertThat(menuService.searchDishes(new DishSearchCriteria("paneer", "Indian", "Pune", true, BigDecimal.TEN), 15)).singleElement()
+            .satisfies(dish -> {
+                assertThat(dish.name()).isEqualTo("Paneer Tikka");
+                assertThat(dish.restaurantId()).isEqualTo(1L);
+                assertThat(dish.restaurantName()).isEqualTo("Spice Hub");
+                assertThat(dish.city()).isEqualTo("Pune");
+            });
     }
 }

@@ -38,6 +38,7 @@ Built as a portfolio project with **Java 21, Spring Boot 3, MySQL 8, Spring Secu
 | Auth | JWT, BCrypt password hashes, role-based access |
 | Realtime | WebSocket with STOMP (simple in-memory broker) |
 | Payments | Razorpay test mode: signature verification, idempotent webhook, refunds |
+| AI assistant | Google Gemini with tool calling (optional) |
 | API docs | springdoc-openapi (Swagger UI) |
 | Tests | JUnit 5, Mockito, Testcontainers (MySQL), MockMvc |
 | Frontend | Plain HTML, CSS and ES modules served by Spring Boot |
@@ -54,6 +55,7 @@ flowchart LR
         Services --> Repos["repository<br/>(Spring Data JPA)"]
         Services --> Patterns["pattern<br/>State, Strategy,<br/>Factory, Observer"]
         Services --> Pay["payment<br/>(Razorpay gateway)"]
+        Services --> Ai["assistant<br/>(Gemini client)"]
         Patterns -- "status change event" --> Observers["observers<br/>(notify, WebSocket push)"]
         Observers --> WS
         Security["security<br/>(JWT filter)"] -.-> Controllers
@@ -61,6 +63,7 @@ flowchart LR
 
     Repos --> DB[("MySQL 8<br/>Flyway migrations")]
     Pay <--> Razorpay["Razorpay<br/>(checkout + webhook)"]
+    Ai --> Gemini["Google Gemini"]
 ```
 
 Layered: `controller -> service -> repository`. Controllers never touch repositories, DTOs sit at the API boundary, and entities are never exposed.
@@ -137,6 +140,7 @@ The app ships as a Docker image (see `Dockerfile`): a multi-stage build, a small
 | `JWT_SECRET` | a long random string (`openssl rand -base64 48`) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | creates the first admin at startup |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional, test-mode keys |
+| `GEMINI_API_KEY` | optional, switches the AI assistant on; read "AI assistant" first. Also optional: `GEMINI_MODEL`, `ASSISTANT_MESSAGES_PER_MINUTE`, `ASSISTANT_MESSAGES_PER_DAY` |
 | `SPRING_PROFILES_ACTIVE` | `demo` only if you want the demo restaurants and the public demo accounts (no admin) on this instance |
 
 The platform's proxy receives `https` and passes plain `http` to the app. `server.forward-headers-strategy: framework` makes the app read the original address from the `X-Forwarded-*` headers; without it the live-updates WebSocket would be refused as coming from another site.
@@ -187,6 +191,7 @@ Free tiers sleep when idle, so the first request after a pause is slow. Razorpay
 | `dto` | Request/response objects |
 | `exception` | Custom exceptions and the global handler |
 | `pattern` | Design pattern implementations |
+| `assistant` | The connection to the AI provider (Gemini) |
 
 ### Errors
 
@@ -229,6 +234,7 @@ Every error returns the same JSON shape (`timestamp`, `status`, `error`, `messag
 | `POST /api/delivery/orders/{id}/pick-up` | `DELIVERY_PARTNER` | Step 2: collect the food (order becomes `OUT_FOR_DELIVERY`); needs step 1 |
 | `PUT /api/delivery/orders/{id}/position` | `DELIVERY_PARTNER` | Between steps 2 and 3: where the partner is now (`latitude`, `longitude`); 409 at any other time |
 | `POST /api/delivery/orders/{id}/deliver` | `DELIVERY_PARTNER` | Step 3: hand it to the customer (order becomes `DELIVERED`) |
+| `POST /api/assistant/messages` | `CUSTOMER` | Ask the AI assistant (see "AI assistant") |
 | `GET /api/cart` | `CUSTOMER` | The caller's cart with line totals and subtotal |
 | `POST /api/cart/items` | `CUSTOMER` | Add an item (`menuItemId`, `quantity` 1-50, optional `replaceCart`) |
 | `PUT /api/cart/items/{menuItemId}` | `CUSTOMER` | Set an item's quantity |
@@ -281,6 +287,18 @@ The response is `{content, page, size, totalElements, totalPages}`. Example: `/a
 - Restaurants carry `rating` (average with one decimal, `null` while there are none) and `ratingCount`. How these stay correct is described in [docs/database.md](docs/database.md).
 - Reviews are public, so they show a short name ("Asha K."). An order's own response contains its `review`, which the customer and the restaurant's owner can see.
 - Reviews cannot be edited or deleted yet.
+
+### AI assistant
+
+`POST /api/assistant/messages` with `{"message": "Something spicy and vegetarian under 250 rupees"}` answers `{"reply": "..."}`. To continue a conversation, send the earlier lines along: `"history": [{"role": "CUSTOMER", "text": "..."}, {"role": "ASSISTANT", "text": "..."}]` (at most 10; the server stores no chats). There is no chat box in the browser yet.
+
+- **How it works:** the model cannot reach the database. It gets a list of **tools** (find dishes, find restaurants, get a menu, list offers, list the customer's own latest orders). It asks for one, `AssistantService` runs it through the normal services and sends the result back, until the model can answer (at most 4 rounds).
+- **Read only:** no tool can change a cart or place, pay for or cancel an order.
+- **Own data only:** the customer comes from the login token, never from the model, so no question can reach someone else's orders.
+- **What leaves the server:** the customer's messages and the tool results go to Google. Tools leave out names, addresses, phone numbers and positions, but customers can type anything.
+- **Limits:** 5 messages per customer per minute and 200 per day for everyone together (`ASSISTANT_MESSAGES_PER_MINUTE`, `ASSISTANT_MESSAGES_PER_DAY`), counted in memory, so they restart with the app. One message can cost up to 5 calls of Google's quota.
+- **Errors:** 503 `ASSISTANT_NOT_CONFIGURED` without a key, 429 `ASSISTANT_BUSY` when a limit or Google's quota is reached, 502 `ASSISTANT_UNAVAILABLE` when Gemini fails. The rest of the app is not affected.
+- **Before you use a free-tier key on a public site**, read [Google's terms](https://ai.google.dev/gemini-api/terms): free-tier chats may be read by people and used to improve Google's products, and apps offered to users in the EEA, the UK or Switzerland need the paid tier.
 
 ### Roles and access
 
@@ -346,10 +364,11 @@ Each pattern is marked with a `// Design pattern: ...` comment on its class.
 | Pattern | Where | Why it fits |
 | --- | --- | --- |
 | **State** | `com.thali.pattern.state`: `OrderState`, `AbstractOrderState` and one class per status (`PlacedState`, `AcceptedState`, `PreparingState`, `OutForDeliveryState`, `DeliveredState`, `CancelledState`) | An order behaves differently in every status: what can happen next, and who may do it. Each state class owns its own rules, so there are no `if (status == ...)` chains in the services, and a rule change touches one class. |
-| **Factory** | `OrderStateFactory`, `DiscountStrategyFactory`, `PartnerAssignmentStrategyFactory` | Each turns a value (an order status, a coupon type, a configuration setting) into the matching object. Spring passes in every bean of the family, so a new class is picked up automatically; startup fails if a value has no class or two classes claim it. |
+| **Factory** | `OrderStateFactory`, `DiscountStrategyFactory`, `PartnerAssignmentStrategyFactory`, `AssistantToolFactory` | Each turns a value (an order status, a coupon type, a configuration setting, a tool name) into the matching object. Spring passes in every bean of the family, so a new class is picked up automatically; startup fails if a value has no class or two classes claim it (a tool name made up by the AI model is answered with an error instead). |
 | **Observer** | `com.thali.pattern.observer`: `OrderStatusChangedEvent` is published by `OrderStatusService`; `CustomerNotificationObserver`, `RestaurantNotificationObserver` and `DeliveryPartnerNotificationObserver` and `OrderWebSocketObserver` (pushes the change to the browser over WebSocket) listen. `RiderMovedEvent` is published by `RiderTrackingService`; `RiderPositionObserver` pushes it to the customer's map | Changing an order's status should not know who gets told about it. New listeners (email, push, analytics) can be added without touching the ordering code. Observers run only after the transaction commits, so nobody is notified about a change that was rolled back. A second event, `DeliveryAssignedEvent`, tells a delivery partner about an offered delivery. |
 | **Strategy** (coupons) | `com.thali.pattern.strategy.discount`: `DiscountStrategy` with `PercentageDiscountStrategy`, `FlatDiscountStrategy`, `FreeDeliveryDiscountStrategy`; chosen by `DiscountStrategyFactory` | Each coupon type is a different way to calculate an amount off. `PriceCalculator` just asks for "the strategy of this coupon's type", so a new coupon type is one new class and one enum value. |
 | **Strategy** (delivery partner) | `com.thali.pattern.strategy.assignment`: `PartnerAssignmentStrategy` with `NearestPartnerStrategy` and `LeastBusyPartnerStrategy`; chosen by `PartnerAssignmentStrategyFactory` from the setting `DELIVERY_ASSIGNMENT_STRATEGY` | Two interchangeable rules for "who gets this delivery". Switching is a configuration change, not a code change, and a new rule (say, highest rated) is one new class. |
+| **Strategy** (assistant tools) | `com.thali.pattern.strategy.assistant`: `AssistantTool` with `FindDishesTool`, `FindRestaurantsTool`, `GetMenuTool`, `ListOffersTool`, `RecentOrdersTool`; found by `AssistantToolFactory` | The AI model decides at run time which lookup it needs. `AssistantService` runs whichever it names through one interface, so a new ability is one new class. |
 | **Builder** | `com.thali.pattern.builder.OrderBuilder`, used by `CheckoutService` | An order is assembled in stages (who and where, the lines copied from the cart, then the price, which depends on those lines) and has about fifteen fields. The builder keeps the steps in one readable chain and refuses to build an order with no lines or no price. |
 
 ## Reports
